@@ -25,6 +25,7 @@ const BUCKETS = [
   { id: 'thumbnails', label: 'Thumbnails' },
   { id: 'exhibitions', label: 'Exhibitions' },
   { id: 'press', label: 'Press' },
+  { id: 'newsletter', label: 'Newsletter' },
 ] as const
 
 type BucketId = (typeof BUCKETS)[number]['id']

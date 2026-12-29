@@ -4,7 +4,7 @@ import { successResponse, errorResponse, ErrorCodes } from '@/lib/api/response'
 import { requireAuth, logActivity, getCurrentUserEmail } from '@/lib/api/admin'
 
 // Valid storage buckets
-const VALID_BUCKETS = ['artworks', 'thumbnails', 'exhibitions', 'press'] as const
+const VALID_BUCKETS = ['artworks', 'thumbnails', 'exhibitions', 'press', 'newsletter'] as const
 type Bucket = (typeof VALID_BUCKETS)[number]
 
 interface MediaFile {

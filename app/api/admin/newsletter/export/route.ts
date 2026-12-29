@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { errorResponse, ErrorCodes } from '@/lib/api/response'
 import { requireAuth, logActivity } from '@/lib/api/admin'
+import { toCsvCell } from '@/lib/newsletter/csv'
 import { rateLimit, getClientIP } from '@/lib/api/rate-limit'
 
 // GET /api/admin/newsletter/export - Export all subscribers as CSV
@@ -51,9 +52,9 @@ export async function GET(request: NextRequest) {
 
     for (const subscriber of (data as Subscriber[]) || []) {
       const row = [
-        escapeCSV(subscriber.email),
-        escapeCSV(subscriber.locale || 'en'),
-        escapeCSV(subscriber.subscribed_at || ''),
+        toCsvCell(subscriber.email),
+        toCsvCell(subscriber.locale || 'en'),
+        toCsvCell(subscriber.subscribed_at || ''),
       ]
       csvRows.push(row.join(','))
     }
@@ -84,14 +85,4 @@ export async function GET(request: NextRequest) {
     console.error('Error exporting subscribers:', error)
     return errorResponse(ErrorCodes.INTERNAL_ERROR, 'An error occurred', 500)
   }
-}
-
-// Helper to escape CSV values
-function escapeCSV(value: string): string {
-  if (!value) return ''
-  // If value contains comma, newline, or double quote, wrap in quotes and escape existing quotes
-  if (value.includes(',') || value.includes('\n') || value.includes('"')) {
-    return `"${value.replace(/"/g, '""')}"`
-  }
-  return value
 }

@@ -1,7 +1,30 @@
 # Project Progress Tracker
 ## Kwame Brathwaite Archive Website
 
-**Last Updated:** November 22, 2026
+**Last Updated:** December 29, 2026
+
+---
+
+## Newsletter module (December 29, 2026)
+
+Built on `feature/newsletter-module`. **Not live. No real email has been sent and the migration has not been run.**
+Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/superpowers/specs/2026-12-29-newsletter-module-design.md)
+
+- [x] Admin > Newsletter: write issues from blocks, preview, send a test, choose who gets it, send now or schedule, results
+- [x] Uploaded lists (only people who agreed) and a do-not-email list that every send checks
+- [x] Resend webhook, one-click unsubscribe, public page per issue, `/newsletter` signup page
+- [x] Privacy policy draft in en/fr/ja. **The client must approve the wording, and fr/ja need a human read.**
+
+### Verified
+- `tests/newsletter.test.ts`, and the database checks in `docs/migrations/tests/newsletter-module.test.sql` on a throwaway Postgres.
+- Full practice sends against a local stand-in for Supabase and Resend: three sends started at once, a dropped connection, rate limiting, a refused address, bounces, scheduling. Nobody got a duplicate.
+- Next.js 14 caches `fetch` (POSTs too) inside `force-dynamic` GET routes. It made the cron replay old answers. `lib/newsletter/db.ts` and the cron route turn caching off; keep it that way.
+
+### To go live (Ryan), in this order
+1. Run `docs/migrations/2026-12-29-newsletter-module.sql` in Supabase. It prints how many old signups are "unverified" (left out of sends).
+2. Resend: verify a separate sending domain, and add a webhook to `https://<site>/api/webhooks/resend` for sent, delivered, bounced, complained, failed and suppressed.
+3. Vercel (Production): `NEWSLETTER_FROM`, `NEWSLETTER_POSTAL_ADDRESS`, `RESEND_WEBHOOK_SECRET`, optional `NEWSLETTER_REPLY_TO`. `CRON_SECRET` must already be set.
+4. Merge and deploy. Migration first: subscribe, confirm and unsubscribe use the new tables.
 
 ---
 

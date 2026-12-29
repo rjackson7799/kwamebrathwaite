@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { successResponse, errorResponse, ErrorCodes } from '@/lib/api/response'
+import { newsletterRpc } from '@/lib/newsletter/db'
 import { requireAuth, logActivity, getCurrentUserEmail } from '@/lib/api/admin'
 
 interface RouteParams {
@@ -27,6 +28,9 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (!existing) {
       return errorResponse(ErrorCodes.NOT_FOUND, 'Subscriber not found', 404)
     }
+
+    // Keep them off uploaded lists too. They can rejoin by signing up again.
+    await newsletterRpc('newsletter_suppress', { p_email: existing.email, p_reason: 'removed_by_admin' })
 
     // Delete subscriber
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

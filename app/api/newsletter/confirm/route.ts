@@ -8,6 +8,7 @@ import {
   rateLimit,
   getClientIP,
 } from '@/lib/api'
+import { newsletterRpc } from '@/lib/newsletter/db'
 import { sendUserEmail, sendAdminEmail } from '@/lib/email/send'
 import { NewsletterWelcomeEmail, NewsletterAdminEmail } from '@/lib/email/templates'
 
@@ -90,17 +91,10 @@ export async function POST(request: NextRequest) {
     const { token, locale } = parsed.data
     const supabase = createAdminClient()
 
-    // Atomic confirm: only flips the row if it's still pending. The
-    // confirmed_at IS NULL predicate is what makes this safe against the
-    // check-then-act race — only one concurrent request can win the update,
-    // so welcome/admin emails fire exactly once.
-    const { data: confirmed } = await supabase
-      .from('newsletter_subscribers')
-      .update({ confirmed_at: new Date().toISOString() } as never)
-      .eq('confirmation_token', token)
-      .is('confirmed_at', null)
-      .select('id, email, locale, unsubscribe_token')
-      .single()
+    // Atomic confirm: only a still-pending row is flipped, so concurrent
+    // requests fire the welcome/admin emails exactly once. It also takes the
+    // address off the do-not-email record, unless they reported us as spam.
+    const confirmed = (await newsletterRpc<unknown[]>('newsletter_confirm', { p_token: token }))?.[0] ?? null
 
     const confirmedRow = confirmed as {
       id: string

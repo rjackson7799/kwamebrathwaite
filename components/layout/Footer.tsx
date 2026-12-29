@@ -1,21 +1,16 @@
 'use client'
 
-import { useState, FormEvent } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
-import { TurnstileField, useTurnstile, turnstileEnabled } from '@/components/ui/TurnstileField'
+import { useNewsletterSignup } from '@/lib/hooks/useNewsletterSignup'
+import { TurnstileField } from '@/components/ui/TurnstileField'
 
 export function Footer() {
-  const [email, setEmail] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'alreadySubscribed' | 'error' | 'rateLimited' | 'captcha'>('idle')
-  // The footer is on every page, so Turnstile only loads once someone starts
-  // typing an email, not on every page view.
-  const [turnstileArmed, setTurnstileArmed] = useState(false)
-  const turnstile = useTurnstile()
-  const canSubmit = !turnstileEnabled || (turnstileArmed && turnstile.ready)
+  const {
+    email, setEmail, isSubmitting, submitStatus, turnstile, turnstileArmed, armTurnstile, canSubmit, handleSubmit,
+  } = useNewsletterSignup('footer-website')
 
   const locale = useLocale()
   const t = useTranslations('footer')
@@ -23,60 +18,6 @@ export function Footer() {
 
   const getLocalizedHref = (href: string) => {
     return locale === 'en' ? href : `/${locale}${href}`
-  }
-
-  const handleNewsletterSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!email || isSubmitting) return
-    if (!canSubmit) {
-      // Submitted before the check finished (e.g. Enter on an autofilled
-      // field). Arm it; the button shows "Getting ready" until it can send.
-      setTurnstileArmed(true)
-      return
-    }
-
-    setIsSubmitting(true)
-    setSubmitStatus('idle')
-
-    try {
-      const honeypot = (document.getElementById('footer-website') as HTMLInputElement)?.value || ''
-      const response = await fetch('/api/newsletter/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          locale,
-          website: honeypot,
-          turnstileToken: turnstile.token,
-        }),
-      })
-
-      if (response.status === 403) {
-        setSubmitStatus('captcha')
-        return
-      }
-      if (response.status === 429) {
-        setSubmitStatus('rateLimited')
-        return
-      }
-
-      if (response.ok) {
-        const data = await response.json()
-        if (data.data?.alreadySubscribed) {
-          setSubmitStatus('alreadySubscribed')
-        } else {
-          setSubmitStatus('success')
-        }
-        setEmail('')
-      } else {
-        setSubmitStatus('error')
-      }
-    } catch {
-      setSubmitStatus('error')
-    } finally {
-      setIsSubmitting(false)
-      turnstile.reset()
-    }
   }
 
   const currentYear = new Date().getFullYear()
@@ -93,9 +34,9 @@ export function Footer() {
             Subscribe to updates
           </label>
           <form
-            onSubmit={handleNewsletterSubmit}
-            onFocus={() => setTurnstileArmed(true)}
-            onPointerDown={() => setTurnstileArmed(true)}
+            onSubmit={handleSubmit}
+            onFocus={armTurnstile}
+            onPointerDown={armTurnstile}
             className="flex flex-col sm:flex-row gap-3 max-w-md"
           >
             <input

@@ -48,7 +48,9 @@ async function handle(request: NextRequest) {
       .from('newsletter_subscribers')
       .delete()
       .is('confirmed_at', null)
-      .lt('subscribed_at', cutoffIso)
+      // By last confirmation email, not original signup, so returning
+      // subscribers also get the full 7 days to confirm.
+      .or(`confirmation_sent_at.lt.${cutoffIso},and(confirmation_sent_at.is.null,subscribed_at.lt.${cutoffIso})`)
       .select('id')
 
     if (error) {

@@ -88,7 +88,7 @@
       "title": "Expositions | Archives Kwame Brathwaite",
       "description": "Découvrez les expositions actuelles, à venir et passées présentant la photographie de Kwame Brathwaite dans les musées et galeries du monde entier."
     },
-    "searchPlaceholder": "Rechercher par titre, lieu ou ville\u2026",
+    "searchPlaceholder": "Rechercher par titre, lieu ou ville…",
     "current": "En cours",
     "upcoming": "À venir",
     "past": "Passées",
@@ -369,6 +369,8 @@
           "Nous ne collectons que les informations nécessaires pour répondre à vos demandes et exploiter ce site web.",
           "Demandes et formulaires de contact : lorsque vous nous contactez, nous collectons votre nom, votre adresse e-mail, votre numéro de téléphone (si fourni), l'objet et le contenu de votre message.",
           "Abonnements à la newsletter : lorsque vous vous abonnez à notre newsletter, nous collectons votre adresse e-mail et votre préférence de langue.",
+          "Contacts de la newsletter fournis par les archives : si vous avez accepté de recevoir de nos nouvelles en personne ou dans le cadre de notre collaboration, nous pouvons ajouter votre nom et votre adresse e-mail à notre liste de diffusion. Nous conservons une note sur l'origine du contact et la manière dont vous avez donné votre accord.",
+          "Envoi de la newsletter : nous enregistrons si chaque newsletter a été distribuée, retournée, signalée comme indésirable ou suivie d'un désabonnement. Nous ne suivons ni l'ouverture des messages ni les liens sur lesquels vous cliquez.",
           "Demandes de rappel d'exposition : lorsque vous demandez un rappel, nous collectons votre nom, votre adresse e-mail et l'exposition qui vous intéresse.",
           "Journaux du serveur : comme la plupart des sites web, notre hébergeur enregistre automatiquement des informations techniques de base telles que votre adresse IP, le type de navigateur, les URL demandées et les horodatages. Ces journaux sont utilisés à des fins de sécurité et d'exploitation et sont conservés pendant une courte période."
         ]
@@ -376,7 +378,7 @@
       "use": {
         "heading": "Comment nous utilisons vos informations",
         "paragraphs": [
-          "Nous utilisons vos informations personnelles uniquement pour répondre à vos demandes, envoyer les newsletters et rappels d'événements que vous avez demandés, exploiter et sécuriser le site web et respecter les obligations légales.",
+          "Nous utilisons vos informations personnelles uniquement pour répondre à vos demandes, vous envoyer les newsletters et rappels d'événements que vous avez demandés ou accepté de recevoir, exploiter et sécuriser le site, et respecter nos obligations légales.",
           "Nous ne vendons pas vos informations personnelles et ne les utilisons pas à des fins publicitaires ou de profilage."
         ]
       },
@@ -390,7 +392,7 @@
         "heading": "Conservation des données",
         "paragraphs": [
           "Les dossiers de demandes sont conservés jusqu'à trois ans à compter du dernier contact, après quoi ils sont supprimés, sauf si la loi impose une période de conservation plus longue.",
-          "Les abonnements à la newsletter sont conservés jusqu'à votre désabonnement. Une fois désabonné, votre adresse e-mail est marquée comme inactive et n'est plus utilisée pour les communications.",
+          "Les abonnements à la newsletter sont conservés jusqu'à votre désabonnement. Ensuite, ou si vous nous demandez d'effacer vos données, nous conservons uniquement votre adresse e-mail dans une liste d'exclusion afin de ne plus vous contacter par erreur.",
           "Les journaux du serveur sont conservés environ trente jours à des fins de sécurité et de diagnostic."
         ]
       },
@@ -780,5 +782,15 @@
       "signOutEverywhere_confirm": "Sign out on every device and browser?",
       "error": "Something went wrong. Please try again."
     }
+  },
+  "newsletterSignup": {
+    "overline": "Newsletter",
+    "title": "Nouvelles des archives",
+    "body": "Expositions, presse et découvertes des archives Kwame Brathwaite, envoyées par e-mail quelques fois par an. Nous vous enverrons un lien de confirmation, et vous pourrez vous désabonner à tout moment.",
+    "emailLabel": "Adresse e-mail"
+  },
+  "newsletterIssue": {
+    "overline": "Newsletter",
+    "subscribe": "Recevoir le prochain numéro par e-mail"
   }
 }

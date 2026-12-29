@@ -17,7 +17,7 @@ const navItems = [
   { name: 'Leads', href: '/admin/leads', icon: LeadsIcon },
   { name: 'Licensing', href: '/admin/licensing', icon: LicensingIcon },
   { name: 'Content', href: '/admin/content', icon: ContentIcon },
-  { name: 'Newsletter', href: '/admin/newsletter', icon: NewsletterIcon },
+  { name: 'Newsletter', href: '/admin/newsletter/issues', icon: NewsletterIcon },
   { name: 'Media', href: '/admin/media', icon: MediaIcon },
   { name: 'Page Settings', href: '/admin/page-settings', icon: PageSettingsIcon },
   { name: 'Activity', href: '/admin/activity', icon: ActivityIcon },
@@ -33,7 +33,8 @@ export function AdminSidebar() {
     if (href === '/admin') {
       return pathname === '/admin'
     }
-    return pathname.startsWith(href)
+    // The Newsletter link opens Issues but covers every newsletter page.
+    return pathname.startsWith(href.replace(/\/issues$/, ''))
   }
 
   const handleLogout = async () => {

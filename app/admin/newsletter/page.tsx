@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/admin/PageHeader'
 import { DataTable, Column, ActionButtons } from '@/components/admin/DataTable'
 import { StatusBadge } from '@/components/admin/StatusBadge'
+import { NewsletterTabs } from '@/components/admin/newsletter/NewsletterTabs'
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
 
 interface Subscriber {
@@ -195,6 +196,8 @@ export default function AdminNewsletterPage() {
         }
       />
 
+      <NewsletterTabs />
+
       <div className="p-8">
         {/* Filters */}
         <div className="mb-6 flex flex-wrap gap-4">
@@ -259,7 +262,7 @@ export default function AdminNewsletterPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
         title="Delete Subscriber"
-        description={`Are you sure you want to remove "${deleteTarget?.email}" from the newsletter? This action cannot be undone.`}
+        description={`Are you sure you want to remove "${deleteTarget?.email}" from the newsletter? They also go on the do-not-email list, so an uploaded list cannot add them back.`}
         confirmLabel="Delete"
         variant="danger"
         loading={deleting}
