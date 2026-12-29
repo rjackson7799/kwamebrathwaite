@@ -4,6 +4,7 @@ export interface ResendEvent {
   type: string
   data: {
     email_id?: string
+    from?: string
     to?: string[]
     tags?: Record<string, string> | { name: string; value: string }[]
     bounce?: { type?: string; subType?: string; message?: string }
@@ -23,7 +24,12 @@ const STATUS: Record<string, string> = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export function interpretEvent(event: ResendEvent) {
+/**
+ * `ourSenders` are this site's From addresses. The Resend account is shared
+ * with other businesses and a webhook receives events for all of them, so mail
+ * from any other domain must never reach this archive's do-not-email list.
+ */
+export function interpretEvent(event: ResendEvent, ourSenders: string[]) {
   const status = STATUS[event.type]
   if (!status) return null
   const { data } = event
@@ -31,6 +37,9 @@ export function interpretEvent(event: ResendEvent) {
   const tags = data.tags
   const tag = Array.isArray(tags) ? tags.find((t) => t.name === 'delivery_id')?.value : tags?.delivery_id
   const deliveryId = tag && UUID.test(tag) ? tag : null
+
+  const domain = domainOf(data.from)
+  if (!deliveryId && !(domain && ourSenders.some((sender) => domainOf(sender) === domain))) return null
 
   const permanentBounce = status === 'bounced' && data.bounce?.type?.toLowerCase() === 'permanent'
   const reason = status === 'complained' ? 'complained'
@@ -53,3 +62,5 @@ export function interpretEvent(event: ResendEvent) {
 function extractAddress(value: string): string {
   return (value.match(/<([^>]+)>/)?.[1] ?? value).trim().toLowerCase()
 }
+
+const domainOf = (value = '') => extractAddress(value).split('@')[1] ?? ''

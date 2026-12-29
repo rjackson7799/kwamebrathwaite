@@ -128,7 +128,7 @@ describe('left out of newsletters', () => {
 describe('Resend events', () => {
   const id = '7b1c1f5e-6d0f-4a57-9a55-0d6a1c0f3a11'
   const event = (type: string, data = {}) =>
-    interpretEvent({ type, data: { email_id: 'e', to: ['A <a@x.com>'], tags: { delivery_id: id }, ...data } })
+    interpretEvent({ type, data: { email_id: 'e', from: 'KB <n@news.kb.com>', to: ['A <a@x.com>'], tags: { delivery_id: id }, ...data } }, ['KB <hi@kb.com>', 'KB <n@news.kb.com>'])
 
   it('suppresses on permanent bounces and complaints, not temporary ones', () => {
     expect(event('email.bounced', { bounce: { type: 'Permanent' } })).toMatchObject({ p_suppress_email: 'a@x.com', p_suppress_reason: 'bounced', p_delivery: id })
@@ -137,6 +137,12 @@ describe('Resend events', () => {
   })
   it('never guesses which of several recipients bounced', () => {
     expect(event('email.bounced', { to: ['a@x.com', 'b@x.com'], bounce: { type: 'Permanent' } })).toMatchObject({ p_suppress_email: null })
+  })
+  it('ignores mail from other businesses on the same Resend account', () => {
+    const bounce = { tags: undefined, bounce: { type: 'Permanent' } }
+    expect(event('email.bounced', { ...bounce, from: 'Shop <hi@other.com>' })).toBeNull()
+    expect(event('email.bounced', { ...bounce, from: undefined })).toBeNull()
+    expect(event('email.bounced', { ...bounce, from: 'KB <hi@KB.com>' })).toMatchObject({ p_suppress_email: 'a@x.com' })
   })
   it('ignores other events and malformed tags', () => {
     expect(event('email.opened')).toBeNull()

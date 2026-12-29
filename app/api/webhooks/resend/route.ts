@@ -7,7 +7,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { resend } from '@/lib/email/client'
+import { resend, EMAIL_CONFIG } from '@/lib/email/client'
+import { newsletterConfig } from '@/lib/newsletter/config'
 import { newsletterRpc } from '@/lib/newsletter/db'
 import { interpretEvent, type ResendEvent } from '@/lib/newsletter/webhook'
 
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
   }
 
-  const args = interpretEvent(event)
+  const args = interpretEvent(event, [EMAIL_CONFIG.from, newsletterConfig().from])
   if (!args) return NextResponse.json({ ok: true, ignored: event.type })
 
   try {
