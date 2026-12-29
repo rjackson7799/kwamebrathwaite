@@ -4,11 +4,12 @@ import { parseContacts, parseCsv, toCsvCell } from '@/lib/newsletter/csv'
 import { renderIssue, sanitizeEmailHtml, UNSUBSCRIBE_PLACEHOLDER } from '@/lib/newsletter/render'
 import { buildMessage, classifyResult } from '@/lib/newsletter/send'
 import { interpretEvent } from '@/lib/newsletter/webhook'
+import { newsletterConfig } from '@/lib/newsletter/config'
 import { leftOutReason } from '@/lib/newsletter/subscribers'
 import { slugify } from '@/lib/newsletter/issues'
 
 // Nothing here sends email; the shared client only needs a key to load.
-vi.mock('@/lib/email/client', () => ({ resend: {}, EMAIL_CONFIG: { from: 'a@b.c', adminEmail: 'r@b.c' } }))
+vi.mock('@/lib/email/client', () => ({ resend: {}, EMAIL_CONFIG: { from: 'a@b.c', adminEmail: 'r@b.c', siteUrl: 'https://kwamebrathwaite.com/' } }))
 
 const blocks: NewsletterBlock[] = [
   { id: '1', type: 'heading', text: 'Black Is Beautiful' },
@@ -148,4 +149,8 @@ describe('Resend events', () => {
     expect(event('email.opened')).toBeNull()
     expect(event('email.delivered', { tags: { delivery_id: 'x' } })?.p_delivery).toBeNull()
   })
+})
+
+it('links to www, because one-click unsubscribe must not redirect', () => {
+  expect(newsletterConfig().siteUrl).toBe('https://www.kwamebrathwaite.com')
 })
