@@ -187,6 +187,23 @@ const statusConfig: Record<string, { label: string; className: string }> = {
     label: 'Accessories',
     className: 'bg-gray-100 text-gray-700',
   },
+  // Newsletter issue status
+  scheduled: {
+    label: 'Scheduled',
+    className: 'bg-blue-100 text-blue-700',
+  },
+  sending: {
+    label: 'Sending',
+    className: 'bg-amber-100 text-amber-700',
+  },
+  sent: {
+    label: 'Sent',
+    className: 'bg-green-100 text-green-700',
+  },
+  needs_attention: {
+    label: 'Needs attention',
+    className: 'bg-red-100 text-red-700',
+  },
   // Activity actions
   create: {
     label: 'Created',

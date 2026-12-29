@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { successResponse, errorResponse, ErrorCodes } from '@/lib/api/response'
 import { requireAuth } from '@/lib/api/admin'
 
-const VALID_BUCKETS = ['artworks', 'thumbnails', 'exhibitions', 'press', 'hero', 'about', 'archive'] as const
+const VALID_BUCKETS = ['artworks', 'thumbnails', 'exhibitions', 'press', 'hero', 'about', 'archive', 'newsletter'] as const
 
 // POST /api/admin/media/upload-url
 // Returns a signed upload URL so the client can upload directly to Supabase Storage,

@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 // checks live in the manual + SQL probe matrix (see the plan), since they need
 // a real Supabase connection.
 export default defineConfig({
+  // Same JSX handling as Next.js, so email templates can be rendered in tests.
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('.', import.meta.url)),

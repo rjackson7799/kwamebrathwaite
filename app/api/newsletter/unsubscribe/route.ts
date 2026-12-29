@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createAdminClient } from '@/lib/supabase/server'
+import { newsletterRpc } from '@/lib/newsletter/db'
 import {
   successResponse,
   errorResponse,
@@ -53,32 +53,11 @@ export async function POST(request: NextRequest) {
     }
 
     const { token, locale } = parsed.data
-    const supabase = createAdminClient()
-
-    const { data: row } = await supabase
-      .from('newsletter_subscribers')
-      .select('id, unsubscribed_at')
-      .eq('unsubscribe_token', token)
-      .single()
-
-    const existingRow = row as { id: string; unsubscribed_at: string | null } | null
-
-    if (!existingRow) {
-      // Unknown token — return generic success to avoid leaking whether the token
-      // exists, but the form action will still redirect to the confirmation page.
-      return maybeRedirect(request, locale)
-    }
-
-    if (!existingRow.unsubscribed_at) {
-      const { error: updateError } = await supabase
-        .from('newsletter_subscribers')
-        .update({ unsubscribed_at: new Date().toISOString() } as never)
-        .eq('id', existingRow.id)
-
-      if (updateError) {
-        console.error('Unsubscribe update error:', updateError)
-        return errorResponse(ErrorCodes.DB_ERROR, 'Failed to unsubscribe', 500)
-      }
+    // Checks tokens from issues and from older welcome emails.
+    const found = await newsletterRpc<boolean>('newsletter_unsubscribe', { p_token: token })
+    if (!found) {
+      console.warn('Unsubscribe: unknown token')
+      return unknownToken(request, locale)
     }
 
     return maybeRedirect(request, locale)
@@ -90,6 +69,19 @@ export async function POST(request: NextRequest) {
       500
     )
   }
+}
+
+/**
+ * Do not claim success for a token we cannot match: the person would keep
+ * getting mail. Tokens are random UUIDs, so this reveals nothing useful.
+ */
+function unknownToken(request: NextRequest, locale: string) {
+  if ((request.headers.get('content-type') || '').includes('application/json')) {
+    return errorResponse(ErrorCodes.NOT_FOUND, 'Unsubscribe link not recognised', 404)
+  }
+  const localePrefix = locale === 'en' ? '' : `/${locale}`
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || new URL(request.url).origin
+  return NextResponse.redirect(`${siteUrl}${localePrefix}/newsletter/unsubscribe`, { status: 303 })
 }
 
 /**

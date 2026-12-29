@@ -171,6 +171,9 @@ CREATE UNIQUE INDEX idx_site_content_page_section ON site_content(page, section)
 -- --------------------------------------------
 -- Newsletter Subscribers
 -- --------------------------------------------
+-- Issues, uploaded lists, deliveries and the do-not-email list are added by
+-- docs/migrations/2026-12-29-newsletter-module.sql, which also removes public
+-- access to this table. Run it after this file.
 CREATE TABLE newsletter_subscribers (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   email VARCHAR(255) UNIQUE NOT NULL,

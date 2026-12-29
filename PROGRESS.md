@@ -1,7 +1,32 @@
 # Project Progress Tracker
 ## Kwame Brathwaite Archive Website
 
-**Last Updated:** November 22, 2026
+**Last Updated:** December 29, 2026
+
+---
+
+## Newsletter module (December 29, 2026)
+
+Built on `feature/newsletter-module`. **Not live. No real email has been sent.** The database migration and the Vol. 1 template were applied to production on December 29, 2026.
+Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/superpowers/specs/2026-12-29-newsletter-module-design.md)
+
+- [x] Admin > Newsletter: write issues from blocks, preview, send a test, choose who gets it, send now or schedule, results
+- [x] Templates: save any issue as one, or start a new issue from a template or an earlier issue. The client's Vol. 1 is ready as a template
+- [x] Uploaded lists (only people who agreed) and a do-not-email list that every send checks
+- [x] Subscribers page splits people into "Gets newsletters" and "Left out", with the reason for each. CSV export follows the group
+- [x] Resend webhook, one-click unsubscribe, public page per issue, `/newsletter` signup page
+- [x] Privacy policy draft in en/fr/ja. **The client must approve the wording, and fr/ja need a human read.**
+
+### Verified
+- `tests/newsletter.test.ts`, and the database checks in `docs/migrations/tests/newsletter-module.test.sql` on a throwaway Postgres.
+- Full practice sends against a local stand-in for Supabase and Resend: three sends started at once, a dropped connection, rate limiting, a refused address, bounces, scheduling. Nobody got a duplicate.
+- Next.js 14 caches `fetch` (POSTs too) inside `force-dynamic` GET routes. It made the cron replay old answers. `lib/newsletter/db.ts` and the cron route turn caching off; keep it that way.
+
+### To go live (Ryan), in this order
+1. ~~Run the migration and the Vol. 1 template~~ Done December 29, 2026. 22 subscribers can be emailed. 28 older signups (April 10 to May 22) never confirmed by email and are left out.
+2. Resend: verify a separate sending domain, and add a webhook to `https://<site>/api/webhooks/resend` for sent, delivered, bounced, complained, failed and suppressed.
+3. Vercel (Production): `NEWSLETTER_FROM`, `NEWSLETTER_POSTAL_ADDRESS`, `RESEND_WEBHOOK_SECRET`, optional `NEWSLETTER_REPLY_TO`. `CRON_SECRET` must already be set.
+4. Merge and deploy.
 
 ---
 

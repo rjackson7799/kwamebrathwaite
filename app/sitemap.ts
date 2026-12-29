@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next'
+import { newsletterDb } from '@/lib/newsletter/db'
 import { createClient } from '@/lib/supabase/server'
 
 const locales = ['en', 'fr', 'ja'] as const
@@ -13,6 +14,7 @@ const staticPages = [
   { path: '/about', priority: 0.8, changeFrequency: 'monthly' as const },
   { path: '/archive', priority: 0.6, changeFrequency: 'monthly' as const },
   { path: '/contact', priority: 0.5, changeFrequency: 'yearly' as const },
+  { path: '/newsletter', priority: 0.5, changeFrequency: 'yearly' as const },
   { path: '/privacy', priority: 0.3, changeFrequency: 'yearly' as const },
   { path: '/terms', priority: 0.3, changeFrequency: 'yearly' as const },
 ]
@@ -107,6 +109,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           },
         })
       })
+    })
+  }
+
+  // Newsletter issues, once sent. English only, so one address each.
+  const { data: issues } = await newsletterDb()
+    .from('newsletter_issues').select('slug, send_started_at')
+    .not('send_started_at', 'is', null).order('send_started_at', { ascending: false }).limit(500)
+  for (const issue of (issues ?? []) as { slug: string; send_started_at: string }[]) {
+    sitemapEntries.push({
+      url: `${baseUrl}/newsletter/issues/${issue.slug}`,
+      lastModified: new Date(issue.send_started_at),
+      changeFrequency: 'yearly',
+      priority: 0.4,
     })
   }
 

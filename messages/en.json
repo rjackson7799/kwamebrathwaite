@@ -125,7 +125,7 @@
       "title": "Exhibitions | Kwame Brathwaite Archive",
       "description": "Discover current, upcoming, and past exhibitions featuring the photography of Kwame Brathwaite at museums and galleries worldwide."
     },
-    "searchPlaceholder": "Search by title, venue, or city\u2026",
+    "searchPlaceholder": "Search by title, venue, or city…",
     "current": "Current",
     "upcoming": "Upcoming",
     "past": "Past",
@@ -406,6 +406,8 @@
           "We collect only the information necessary to respond to your inquiries and operate this website.",
           "Inquiries and contact form submissions: when you contact us, we collect your name, email address, phone number (if provided), subject, and the content of your message.",
           "Newsletter subscriptions: when you subscribe to our newsletter, we collect your email address and language preference.",
+          "Newsletter contacts from the archive: if you agreed to receive news from us in person or through our work together, we may add your name and email address to our newsletter list. We keep a note of where the contact came from and how you agreed.",
+          "Newsletter delivery: we record whether each newsletter was delivered, returned, reported as spam, or led to an unsubscribe. We do not track whether you open it or which links you click.",
           "Exhibition reminder requests: when you sign up for reminders, we collect your name, email address, and the exhibition you are interested in.",
           "Server logs: like most websites, our hosting provider automatically records basic technical information such as your IP address, browser type, requested URLs, and timestamps. These logs are used for security and operational purposes and are retained for a short period."
         ]
@@ -413,7 +415,7 @@
       "use": {
         "heading": "How We Use Your Information",
         "paragraphs": [
-          "We use your personal information solely to respond to your inquiries, deliver newsletters and event reminders you have requested, operate and secure the website, and comply with legal obligations.",
+          "We use your personal information solely to respond to your inquiries, deliver newsletters and event reminders you have requested or agreed to receive, operate and secure the website, and comply with legal obligations.",
           "We do not sell your personal information, and we do not use it for advertising or profiling."
         ]
       },
@@ -427,7 +429,7 @@
         "heading": "Data Retention",
         "paragraphs": [
           "Inquiry records are retained for up to three years from the date of last contact, after which they are deleted unless a longer retention period is required by law.",
-          "Newsletter subscriptions are retained until you unsubscribe. Once you unsubscribe, your email address is marked inactive and is no longer used for communications.",
+          "Newsletter subscriptions are retained until you unsubscribe. After that, or if you ask us to erase your data, we keep only your email address on a do-not-email list, so that we do not contact you again by mistake.",
           "Server logs are retained for approximately thirty days for security and diagnostic purposes."
         ]
       },
@@ -812,5 +814,15 @@
       "signOutEverywhere_confirm": "Sign out on every device and browser?",
       "error": "Something went wrong. Please try again."
     }
+  },
+  "newsletterSignup": {
+    "overline": "Newsletter",
+    "title": "News from the archive",
+    "body": "Exhibitions, press and discoveries from the Kwame Brathwaite Archive, sent by email a few times a year. We will email you a link to confirm, and you can unsubscribe at any time.",
+    "emailLabel": "Email address"
+  },
+  "newsletterIssue": {
+    "overline": "Newsletter",
+    "subscribe": "Get the next issue by email"
   }
 }

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { errorResponse, ErrorCodes } from '@/lib/api/response'
 import { requireAuth, logActivity } from '@/lib/api/admin'
+import { toCsvCell } from '@/lib/newsletter/csv'
+import { inGroup, leftOutReason } from '@/lib/newsletter/subscribers'
 import { rateLimit, getClientIP } from '@/lib/api/rate-limit'
 
-// GET /api/admin/newsletter/export - Export all subscribers as CSV
+// GET /api/admin/newsletter/export?group=eligible|left_out - Export one group as CSV
 export async function GET(request: NextRequest) {
   // Check authentication
   const { user, errorResponse: authError } = await requireAuth(request)
@@ -24,14 +26,13 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient()
 
-    // Active subscribers only: confirmed double opt-in AND not unsubscribed.
-    // Pending rows are mostly bot signups; unsubscribed rows shouldn't show
-    // up in an export of mailable subscribers.
-    const { data, error } = await supabase
-      .from('newsletter_subscribers')
-      .select('email, locale, subscribed_at')
-      .not('confirmed_at', 'is', null)
-      .is('unsubscribed_at', null)
+    // People who get newsletters, unless the left-out group is asked for. That
+    // file has a reason column so it is not mistaken for a mailing list.
+    const leftOut = request.nextUrl.searchParams.get('group') === 'left_out'
+    const { data, error } = await inGroup(
+      supabase.from('newsletter_subscribers')
+        .select('email, locale, subscribed_at, confirmed_at, unsubscribed_at, confirmation_sent_at'),
+      leftOut ? 'left_out' : 'eligible')
       .order('subscribed_at', { ascending: false })
 
     if (error) {
@@ -40,27 +41,31 @@ export async function GET(request: NextRequest) {
     }
 
     // Build CSV content
-    const headers = ['email', 'locale', 'subscribed_at']
+    const headers = ['email', 'locale', 'subscribed_at', ...(leftOut ? ['left_out_because'] : [])]
     const csvRows = [headers.join(',')]
 
     interface Subscriber {
       email: string
       locale: string | null
       subscribed_at: string | null
+      confirmed_at: string | null
+      unsubscribed_at: string | null
+      confirmation_sent_at: string | null
     }
 
     for (const subscriber of (data as Subscriber[]) || []) {
       const row = [
-        escapeCSV(subscriber.email),
-        escapeCSV(subscriber.locale || 'en'),
-        escapeCSV(subscriber.subscribed_at || ''),
+        toCsvCell(subscriber.email),
+        toCsvCell(subscriber.locale || 'en'),
+        toCsvCell(subscriber.subscribed_at || ''),
+        ...(leftOut ? [toCsvCell(leftOutReason(subscriber) ?? '')] : []),
       ]
       csvRows.push(row.join(','))
     }
 
     const csvContent = csvRows.join('\n')
     const timestamp = new Date().toISOString().split('T')[0]
-    const filename = `newsletter-subscribers-${timestamp}.csv`
+    const filename = `newsletter-${leftOut ? 'left-out' : 'subscribers'}-${timestamp}.csv`
 
     // Audit log the export
     if (user?.email) {
@@ -69,7 +74,7 @@ export async function GET(request: NextRequest) {
         'update',
         'newsletter_subscriber',
         undefined,
-        `CSV export (${(data || []).length} subscribers)`
+        `CSV export (${(data || []).length} ${leftOut ? 'left out' : 'subscribers'})`
       )
     }
 
@@ -84,14 +89,4 @@ export async function GET(request: NextRequest) {
     console.error('Error exporting subscribers:', error)
     return errorResponse(ErrorCodes.INTERNAL_ERROR, 'An error occurred', 500)
   }
-}
-
-// Helper to escape CSV values
-function escapeCSV(value: string): string {
-  if (!value) return ''
-  // If value contains comma, newline, or double quote, wrap in quotes and escape existing quotes
-  if (value.includes(',') || value.includes('\n') || value.includes('"')) {
-    return `"${value.replace(/"/g, '""')}"`
-  }
-  return value
 }

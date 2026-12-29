@@ -10,6 +10,8 @@ interface RichTextEditorProps {
   onChange: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  /** Adds a link button to the toolbar. */
+  allowLinks?: boolean
 }
 
 export function RichTextEditor({
@@ -17,7 +19,9 @@ export function RichTextEditor({
   onChange,
   placeholder = 'Write something...',
   disabled = false,
+  allowLinks = false,
 }: RichTextEditorProps) {
+  const [linkUrl, setLinkUrl] = useState<string | null>(null)
   const [showSource, setShowSource] = useState(false)
 
   const editor = useEditor({
@@ -26,6 +30,7 @@ export function RichTextEditor({
         heading: {
           levels: [2, 3, 4],
         },
+        link: { openOnClick: false },
       }),
       Placeholder.configure({
         placeholder,
@@ -144,6 +149,17 @@ export function RichTextEditor({
           <HorizontalRuleIcon />
         </ToolbarButton>
 
+        {allowLinks && (
+          <ToolbarButton
+            onClick={() => setLinkUrl(linkUrl === null ? editor.getAttributes('link').href ?? '' : null)}
+            active={editor.isActive('link')}
+            disabled={disabled || showSource}
+            title="Link"
+          >
+            Link
+          </ToolbarButton>
+        )}
+
         <div className="flex-1" />
 
         <ToolbarButton
@@ -178,6 +194,50 @@ export function RichTextEditor({
           <RedoIcon />
         </ToolbarButton>
       </div>
+
+      {linkUrl !== null && (
+        <div className="flex flex-wrap items-center gap-2 p-2 border-b border-gray-200 bg-gray-50 text-sm">
+          <input
+            type="url"
+            autoFocus
+            aria-label="Link address"
+            placeholder="https://"
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            className="flex-1 min-w-[200px] px-2 py-1 border border-gray-300 rounded"
+          />
+          <button
+            type="button"
+            disabled={!/^(https?:\/\/|mailto:)\S+$/.test(linkUrl.trim())}
+            onClick={() => {
+              const href = linkUrl.trim()
+              const chain = editor.chain().focus()
+              // With nothing selected there is no text to link, so insert the address.
+              if (editor.state.selection.empty && !editor.isActive('link')) {
+                chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run()
+              } else {
+                chain.extendMarkRange('link').setLink({ href }).run()
+              }
+              setLinkUrl(null)
+            }}
+            className="px-3 py-1 bg-black text-white rounded disabled:opacity-50"
+          >
+            Apply
+          </button>
+          {editor.isActive('link') && (
+            <button
+              type="button"
+              onClick={() => {
+                editor.chain().focus().extendMarkRange('link').unsetLink().run()
+                setLinkUrl(null)
+              }}
+              className="px-3 py-1 border border-gray-300 rounded"
+            >
+              Remove link
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Editor Content */}
       {showSource ? (

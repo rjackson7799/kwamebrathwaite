@@ -10,6 +10,7 @@ import {
 } from '@/lib/api'
 import { sendUserEmail } from '@/lib/email/send'
 import { NewsletterConfirmEmail } from '@/lib/email/templates'
+import { newsletterDb } from '@/lib/newsletter/db'
 import { requireTurnstile } from '@/lib/api/turnstile'
 
 // Per-email throttling for confirmation emails.
@@ -106,6 +107,22 @@ export async function POST(request: NextRequest) {
     if (turnstileRejection) return turnstileRejection
 
     const supabase = createAdminClient()
+
+    // Someone who marked our mail as spam never gets another one from us, not
+    // even a confirmation. Everyone else on the do-not-email record can rejoin
+    // by completing double opt-in (newsletter_confirm clears the record).
+    const { data: suppression, error: suppressionError } = await newsletterDb()
+      .from('newsletter_suppressions')
+      .select('reason')
+      .eq('email', normalizedEmail)
+      .maybeSingle()
+    if (suppressionError) {
+      console.error('Suppression lookup failed:', suppressionError)
+      return errorResponse(ErrorCodes.DB_ERROR, 'Failed to subscribe', 500)
+    }
+    if (suppression?.reason === 'complained') {
+      return successResponse(GENERIC_PENDING_RESPONSE)
+    }
 
     const { data: existing } = await supabase
       .from('newsletter_subscribers')

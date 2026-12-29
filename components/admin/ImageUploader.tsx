@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { MediaBrowserModal } from './MediaBrowserModal'
 
 interface ImageUploaderProps {
-  bucket: 'artworks' | 'exhibitions' | 'press' | 'hero' | 'about' | 'archive'
+  bucket: 'artworks' | 'exhibitions' | 'press' | 'hero' | 'about' | 'archive' | 'newsletter'
   value?: string | null
   onChange: (url: string | null) => void
   onThumbnailChange?: (url: string | null) => void

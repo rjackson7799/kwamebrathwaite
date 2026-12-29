@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/admin/PageHeader'
 import { DataTable, Column, ActionButtons } from '@/components/admin/DataTable'
 import { StatusBadge } from '@/components/admin/StatusBadge'
+import { NewsletterTabs } from '@/components/admin/newsletter/NewsletterTabs'
+import { leftOutReason, type SubscriberGroup } from '@/lib/newsletter/subscribers'
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
 
 interface Subscriber {
@@ -12,6 +14,9 @@ interface Subscriber {
   email: string
   locale: string
   subscribed_at: string
+  confirmed_at: string | null
+  unsubscribed_at: string | null
+  confirmation_sent_at: string | null
   [key: string]: unknown
 }
 
@@ -24,6 +29,8 @@ export default function AdminNewsletterPage() {
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1)
   const [total, setTotal] = useState(0)
   const [pageSize] = useState(20)
+  const [group, setGroup] = useState<SubscriberGroup>(searchParams.get('group') === 'left_out' ? 'left_out' : 'eligible')
+  const [counts, setCounts] = useState<Record<SubscriberGroup, number> | null>(null)
 
   // Filters
   const [localeFilter, setLocaleFilter] = useState(searchParams.get('locale') || '')
@@ -36,20 +43,26 @@ export default function AdminNewsletterPage() {
   // Export state
   const [exporting, setExporting] = useState(false)
 
+  const lastRequest = useRef(0)
   const fetchSubscribers = useCallback(async () => {
+    const request = ++lastRequest.current
     setLoading(true)
     try {
       const params = new URLSearchParams()
       params.set('page', String(page))
       params.set('limit', String(pageSize))
+      params.set('group', group)
       if (localeFilter) params.set('locale', localeFilter)
       if (search) params.set('q', search)
 
       const response = await fetch(`/api/admin/newsletter?${params}`)
       const data = await response.json()
+      // A slow answer for the other group must not replace this one.
+      if (request !== lastRequest.current) return
 
       if (data.success) {
-        setSubscribers(data.data)
+        setSubscribers(data.data.subscribers)
+        setCounts(data.data.counts)
         setTotal(data.metadata?.total || 0)
       }
     } catch (error) {
@@ -57,7 +70,7 @@ export default function AdminNewsletterPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, pageSize, localeFilter, search])
+  }, [page, pageSize, group, localeFilter, search])
 
   useEffect(() => {
     fetchSubscribers()
@@ -67,12 +80,13 @@ export default function AdminNewsletterPage() {
   useEffect(() => {
     const params = new URLSearchParams()
     if (page > 1) params.set('page', String(page))
+    if (group === 'left_out') params.set('group', group)
     if (localeFilter) params.set('locale', localeFilter)
     if (search) params.set('q', search)
 
     const newUrl = params.toString() ? `?${params}` : '/admin/newsletter'
     router.replace(newUrl, { scroll: false })
-  }, [page, localeFilter, search, router])
+  }, [page, group, localeFilter, search, router])
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -97,14 +111,14 @@ export default function AdminNewsletterPage() {
   const handleExport = async () => {
     setExporting(true)
     try {
-      const response = await fetch('/api/admin/newsletter/export')
+      const response = await fetch(`/api/admin/newsletter/export?group=${group}`)
 
       if (response.ok) {
         const blob = await response.blob()
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = `newsletter-subscribers-${new Date().toISOString().split('T')[0]}.csv`
+        a.download = `newsletter-${group === 'left_out' ? 'left-out' : 'subscribers'}-${new Date().toISOString().split('T')[0]}.csv`
         document.body.appendChild(a)
         a.click()
         window.URL.revokeObjectURL(url)
@@ -163,6 +177,11 @@ export default function AdminNewsletterPage() {
         </span>
       ),
     },
+    ...(group === 'left_out' ? [{
+      key: 'reason',
+      label: 'Why',
+      render: (row: Subscriber) => <span className="text-sm text-gray-600">{leftOutReason(row)}</span>,
+    }] : []),
     {
       key: 'actions',
       label: '',
@@ -179,7 +198,7 @@ export default function AdminNewsletterPage() {
     <>
       <PageHeader
         title="Newsletter Subscribers"
-        description={`Manage email subscribers (${total} total)`}
+        description="People who signed up on the site."
         breadcrumbs={[
           { label: 'Admin', href: '/admin' },
           { label: 'Newsletter' },
@@ -195,7 +214,33 @@ export default function AdminNewsletterPage() {
         }
       />
 
+      <NewsletterTabs />
+
       <div className="p-8">
+        <div role="group" aria-label="Show" className="mb-3 flex flex-wrap gap-2">
+          {([['eligible', 'Gets newsletters'], ['left_out', 'Left out']] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={group === value}
+              onClick={() => {
+                setGroup(value)
+                setPage(1)
+              }}
+              className={`px-4 py-2 text-sm font-medium rounded-md border ${
+                group === value ? 'bg-black text-white border-black' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+              }`}
+            >
+              {label}{counts ? ` (${counts[value]})` : ''}
+            </button>
+          ))}
+        </div>
+        <p className="mb-6 text-sm text-gray-600">
+          {group === 'left_out'
+            ? 'These people are skipped when a newsletter goes out. Someone who never clicks the confirmation link is deleted after 7 days. Older signups stay here.'
+            : 'These people get every issue sent to site subscribers.'}
+        </p>
+
         {/* Filters */}
         <div className="mb-6 flex flex-wrap gap-4">
           <input
@@ -259,7 +304,7 @@ export default function AdminNewsletterPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
         title="Delete Subscriber"
-        description={`Are you sure you want to remove "${deleteTarget?.email}" from the newsletter? This action cannot be undone.`}
+        description={`Are you sure you want to remove "${deleteTarget?.email}" from the newsletter? They also go on the do-not-email list, so an uploaded list cannot add them back.`}
         confirmLabel="Delete"
         variant="danger"
         loading={deleting}
