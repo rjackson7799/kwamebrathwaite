@@ -7,7 +7,7 @@
 
 ## Newsletter module (December 29, 2026)
 
-Built on `feature/newsletter-module`. **Not live. No real email has been sent and the migration has not been run.**
+Built on `feature/newsletter-module`. **Not live. No real email has been sent.** The database migration and the Vol. 1 template were applied to production on December 29, 2026.
 Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/superpowers/specs/2026-12-29-newsletter-module-design.md)
 
 - [x] Admin > Newsletter: write issues from blocks, preview, send a test, choose who gets it, send now or schedule, results
@@ -22,10 +22,10 @@ Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/sup
 - Next.js 14 caches `fetch` (POSTs too) inside `force-dynamic` GET routes. It made the cron replay old answers. `lib/newsletter/db.ts` and the cron route turn caching off; keep it that way.
 
 ### To go live (Ryan), in this order
-1. Run `docs/migrations/2026-12-29-newsletter-module.sql` in Supabase. It prints how many old signups are "unverified" (left out of sends). Then run `docs/migrations/2026-12-29-newsletter-vol-1-template.sql` to add Vol. 1 as a template (photos and two links are left blank).
+1. ~~Run the migration and the Vol. 1 template~~ Done December 29, 2026. 22 subscribers can be emailed. 28 older signups (April 10 to May 22) never confirmed by email and are left out.
 2. Resend: verify a separate sending domain, and add a webhook to `https://<site>/api/webhooks/resend` for sent, delivered, bounced, complained, failed and suppressed.
 3. Vercel (Production): `NEWSLETTER_FROM`, `NEWSLETTER_POSTAL_ADDRESS`, `RESEND_WEBHOOK_SECRET`, optional `NEWSLETTER_REPLY_TO`. `CRON_SECRET` must already be set.
-4. Merge and deploy. Migration first: subscribe, confirm and unsubscribe use the new tables.
+4. Merge and deploy.
 
 ---
 
