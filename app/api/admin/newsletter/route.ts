@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { successResponse, errorResponse, ErrorCodes } from '@/lib/api/response'
 import { adminNewsletterFiltersSchema, parseSearchParams } from '@/lib/api/validation'
 import { requireAuth } from '@/lib/api/admin'
+import { inGroup } from '@/lib/newsletter/subscribers'
 import { getPagination } from '@/lib/api/pagination'
 
 // GET /api/admin/newsletter - List all newsletter subscribers
@@ -25,19 +26,19 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const { page, limit, locale, q, sort, order } = filters.data
+    const { page, limit, locale, q, sort, order, group } = filters.data
     const { from, to } = getPagination(page, limit)
 
     const supabase = await createClient()
 
-    // Build query — only show currently active subscribers (confirmed +
-    // not unsubscribed). Pending rows are mostly bots; unsubscribed rows
-    // were backfilled as confirmed by the double opt-in migration.
-    let query = supabase
-      .from('newsletter_subscribers')
-      .select('*', { count: 'exact' })
-      .not('confirmed_at', 'is', null)
-      .is('unsubscribed_at', null)
+    const countGroup = (g: 'eligible' | 'left_out') =>
+      inGroup(supabase.from('newsletter_subscribers').select('id', { count: 'exact', head: true }), g)
+
+    // Tokens are left out of the response: they can confirm or unsubscribe someone.
+    let query = inGroup(
+      supabase.from('newsletter_subscribers').select(
+        'id, email, locale, subscribed_at, confirmed_at, unsubscribed_at, confirmation_sent_at', { count: 'exact' }
+      ), group)
 
     // Apply filters
     if (locale) query = query.eq('locale', locale)
@@ -51,14 +52,19 @@ export async function GET(request: NextRequest) {
     // Apply pagination
     query = query.range(from, to)
 
-    const { data, count, error } = await query
+    const [{ data, count, error }, eligible, leftOut] = await Promise.all([
+      query, countGroup('eligible'), countGroup('left_out'),
+    ])
 
-    if (error) {
-      console.error('Database error:', error)
+    if (error || eligible.error || leftOut.error) {
+      console.error('Database error:', error || eligible.error || leftOut.error)
       return errorResponse(ErrorCodes.DB_ERROR, 'Failed to fetch subscribers', 500)
     }
 
-    return successResponse(data, {
+    return successResponse({
+      subscribers: data,
+      counts: { eligible: eligible.count ?? 0, left_out: leftOut.count ?? 0 },
+    }, {
       page,
       pageSize: limit,
       total: count || 0,

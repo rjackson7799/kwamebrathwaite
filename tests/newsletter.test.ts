@@ -4,6 +4,7 @@ import { parseContacts, parseCsv, toCsvCell } from '@/lib/newsletter/csv'
 import { renderIssue, sanitizeEmailHtml, UNSUBSCRIBE_PLACEHOLDER } from '@/lib/newsletter/render'
 import { buildMessage, classifyResult } from '@/lib/newsletter/send'
 import { interpretEvent } from '@/lib/newsletter/webhook'
+import { leftOutReason } from '@/lib/newsletter/subscribers'
 import { slugify } from '@/lib/newsletter/issues'
 
 // Nothing here sends email; the shared client only needs a key to load.
@@ -110,6 +111,17 @@ describe('contact upload', () => {
   it('neutralizes spreadsheet formulas on export', () => {
     expect(toCsvCell('=1+1')).toBe("'=1+1")
     expect(toCsvCell('a,"b"')).toBe('"a,""b"""')
+  })
+})
+
+describe('left out of newsletters', () => {
+  it('gives a reason for everyone who is skipped, and none for people who get it', () => {
+    const date = '2026-06-01T00:00:00Z'
+    const ok = { confirmed_at: date, unsubscribed_at: null, confirmation_sent_at: date }
+    expect(leftOutReason(ok)).toBeNull()
+    expect(leftOutReason({ ...ok, unsubscribed_at: date })).toMatch(/Unsubscribed/)
+    expect(leftOutReason({ ...ok, confirmed_at: null })).toMatch(/confirmation link/)
+    expect(leftOutReason({ ...ok, confirmation_sent_at: null })).toMatch(/before email confirmation/)
   })
 })
 

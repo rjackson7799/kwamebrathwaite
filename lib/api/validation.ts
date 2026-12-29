@@ -519,6 +519,7 @@ export const adminNewsletterFiltersSchema = paginationSchema.extend({
   locale: z.enum(['en', 'fr', 'ja']).optional(),
   sort: z.enum(['email', 'subscribed_at']).optional(),
   order: orderSchema,
+  group: z.enum(['eligible', 'left_out']).default('eligible'),
 })
 
 // ============================================

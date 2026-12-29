@@ -13,6 +13,7 @@ Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/sup
 - [x] Admin > Newsletter: write issues from blocks, preview, send a test, choose who gets it, send now or schedule, results
 - [x] Templates: save any issue as one, or start a new issue from a template or an earlier issue. The client's Vol. 1 is ready as a template
 - [x] Uploaded lists (only people who agreed) and a do-not-email list that every send checks
+- [x] Subscribers page splits people into "Gets newsletters" and "Left out", with the reason for each. CSV export follows the group
 - [x] Resend webhook, one-click unsubscribe, public page per issue, `/newsletter` signup page
 - [x] Privacy policy draft in en/fr/ja. **The client must approve the wording, and fr/ja need a human read.**
 
