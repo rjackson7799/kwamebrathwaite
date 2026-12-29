@@ -7,6 +7,7 @@ import { DataTable, type Column } from '@/components/admin/DataTable'
 import { StatusBadge } from '@/components/admin/StatusBadge'
 import { NewsletterTabs } from '@/components/admin/newsletter/NewsletterTabs'
 import { api, errorText, inputClass, primaryButton } from '@/components/admin/newsletter/api'
+import type { NewsletterTemplate } from '@/lib/newsletter/types'
 
 interface IssueRow {
   id: string
@@ -27,11 +28,14 @@ export default function NewsletterIssuesPage() {
   const [issues, setIssues] = useState<IssueRow[]>([])
   const [loading, setLoading] = useState(true)
   const [subject, setSubject] = useState('')
+  const [templates, setTemplates] = useState<NewsletterTemplate[]>([])
+  const [startFrom, setStartFrom] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     api<IssueRow[]>('newsletter/issues').then(setIssues).catch((e) => setError(errorText(e))).finally(() => setLoading(false))
+    api<NewsletterTemplate[]>('newsletter/templates').then(setTemplates).catch((e) => setError(errorText(e)))
   }, [])
 
   async function create(e: React.FormEvent) {
@@ -39,7 +43,10 @@ export default function NewsletterIssuesPage() {
     setCreating(true)
     setError(null)
     try {
-      const { id } = await api<{ id: string }>('newsletter/issues', 'POST', { subject })
+      const [type, sourceId] = startFrom.split(':')
+      const { id } = await api<{ id: string }>('newsletter/issues', 'POST', {
+        subject, ...(sourceId ? { copy_from: { type, id: sourceId } } : {}),
+      })
       router.push(`/admin/newsletter/issues/${id}`)
     } catch (err) {
       setError(errorText(err))
@@ -74,6 +81,22 @@ export default function NewsletterIssuesPage() {
           <label className="block w-full max-w-md">
             <span className="block text-xs font-medium text-gray-600 mb-1">Subject of the new issue</span>
             <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} required className={inputClass} />
+          </label>
+          <label className="block w-full max-w-xs">
+            <span className="block text-xs font-medium text-gray-600 mb-1">Start from</span>
+            <select value={startFrom} onChange={(e) => setStartFrom(e.target.value)} className={`${inputClass} bg-white`}>
+              <option value="">Blank issue</option>
+              {templates.length > 0 && (
+                <optgroup label="Templates">
+                  {templates.map((t) => <option key={t.id} value={`template:${t.id}`}>{t.name}</option>)}
+                </optgroup>
+              )}
+              {issues.length > 0 && (
+                <optgroup label="Earlier issues">
+                  {issues.map((i) => <option key={i.id} value={`issue:${i.id}`}>{i.subject || 'No subject'}</option>)}
+                </optgroup>
+              )}
+            </select>
           </label>
           <button type="submit" disabled={creating || !subject.trim()} className={primaryButton}>
             {creating ? 'Creating…' : 'Start new issue'}

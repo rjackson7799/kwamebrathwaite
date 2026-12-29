@@ -43,6 +43,17 @@ CREATE TABLE IF NOT EXISTS newsletter_issues (
   updated_at       timestamptz NOT NULL DEFAULT now()
 );
 
+-- Reusable content only. Nothing here can be sent.
+CREATE TABLE IF NOT EXISTS newsletter_templates (
+  id           uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name         text NOT NULL UNIQUE,
+  subject      text NOT NULL DEFAULT '',
+  preview_text text NOT NULL DEFAULT '',
+  blocks       jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_by   uuid REFERENCES admins(user_id) ON DELETE SET NULL,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS newsletter_lists (
   id           uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   name         text NOT NULL,
@@ -114,7 +125,7 @@ CREATE TRIGGER update_newsletter_deliveries_updated_at BEFORE UPDATE ON newslett
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['newsletter_issues','newsletter_lists','newsletter_list_contacts',
+  FOREACH t IN ARRAY ARRAY['newsletter_issues','newsletter_templates','newsletter_lists','newsletter_list_contacts',
                            'newsletter_suppressions','newsletter_deliveries','newsletter_webhook_events']
   LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);

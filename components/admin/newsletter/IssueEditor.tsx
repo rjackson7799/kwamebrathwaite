@@ -26,6 +26,7 @@ export function IssueEditor({ detail, onReload }: Props) {
   const [testTo, setTestTo] = useState('')
   const [confirmSend, setConfirmSend] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [templateName, setTemplateName] = useState('')
   const [scheduleAt, setScheduleAt] = useState('')
   const [lists, setLists] = useState<NewsletterList[]>([])
   const latest = useRef(content)
@@ -200,6 +201,24 @@ export function IssueEditor({ detail, onReload }: Props) {
             {when ? 'Review and schedule' : 'Review and send'}
           </button>
         </div>
+
+        <form className={`${cardClass} space-y-3`} onSubmit={(e) => {
+          e.preventDefault()
+          run('template', async () => {
+            await save()
+            await api('newsletter/templates', 'POST', { name: templateName, issue_id: issue.id })
+            setTemplateName('')
+            return 'Saved as a template.'
+          })
+        }}>
+          <h2 className="text-sm font-medium text-gray-900">Save as template</h2>
+          <p className="text-sm text-gray-600">Keeps this layout and text to start later issues from.</p>
+          <input required aria-label="Template name" placeholder="Template name" maxLength={200} value={templateName}
+            onChange={(e) => setTemplateName(e.target.value)} className={inputClass} />
+          <button type="submit" className={secondaryButton} disabled={!!busy}>
+            {busy === 'template' ? 'Saving…' : 'Save as template'}
+          </button>
+        </form>
 
         <button type="button" className="text-sm text-red-700 hover:underline" onClick={() => setConfirmDelete(true)}>
           Delete this draft

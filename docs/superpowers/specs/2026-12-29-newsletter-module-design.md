@@ -17,6 +17,7 @@
 ## What the client can do
 
 1. Write an issue from blocks: heading, text, photo row (1 to 3), button, exhibition list, divider. Add, reorder, remove.
+   Start from blank, a saved template, or any earlier issue (added 2026-12-29 at Ryan's request).
 2. Preview it at phone and desktop width, and send a test.
 3. Choose the audience: site subscribers, uploaded lists, or both.
 4. Send now or schedule, after a final screen.

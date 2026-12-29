@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 
 const TABS = [
   { href: '/admin/newsletter/issues', label: 'Issues' },
+  { href: '/admin/newsletter/templates', label: 'Templates' },
   { href: '/admin/newsletter', label: 'Subscribers' },
   { href: '/admin/newsletter/lists', label: 'Uploaded lists' },
   { href: '/admin/newsletter/do-not-email', label: 'Do not email' },

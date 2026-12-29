@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import type { IssueDetail, IssueResults } from '@/lib/newsletter/types'
 import { api, cardClass, errorText, plural, primaryButton, secondaryButton } from './api'
 
@@ -25,6 +26,7 @@ const EXCEPTION_LABELS: Record<string, string> = {
 
 export function IssueProgress({ detail, onReload }: Props) {
   const { issue } = detail
+  const router = useRouter()
   const [results, setResults] = useState(detail.results)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -65,6 +67,20 @@ export function IssueProgress({ detail, onReload }: Props) {
     } catch (e) {
       setError(errorText(e))
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function startCopy() {
+    setBusy(true)
+    setError(null)
+    try {
+      const { id } = await api<{ id: string }>('newsletter/issues', 'POST', {
+        subject: issue.subject, copy_from: { type: 'issue', id: issue.id },
+      })
+      router.push(`/admin/newsletter/issues/${id}`)
+    } catch (e) {
+      setError(errorText(e))
       setBusy(false)
     }
   }
@@ -144,6 +160,9 @@ export function IssueProgress({ detail, onReload }: Props) {
             <a href={`/newsletter/issues/${issue.slug}`} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
               View public page
             </a>
+            <button type="button" className={secondaryButton} disabled={busy} onClick={startCopy}>
+              Start a new issue from this
+            </button>
           </div>
         </div>
       )}

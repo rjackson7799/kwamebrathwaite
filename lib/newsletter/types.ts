@@ -41,6 +41,13 @@ export interface NewsletterIssue {
   updated_at: string
 }
 
+export interface NewsletterTemplate {
+  id: string
+  name: string
+  subject: string
+  created_at: string
+}
+
 export interface NewsletterList {
   id: string
   name: string

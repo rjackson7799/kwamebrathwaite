@@ -76,7 +76,13 @@ function BlockFields({ block, onChange }: { block: NewsletterBlock; onChange: (b
         />
       )
     case 'text':
-      return <RichTextEditor allowLinks value={block.html} onChange={(html) => onChange({ ...block, html })} />
+      return (
+        <RichTextEditor
+          allowLinks value={block.html}
+          // The editor also reports its own loading, which is not an edit.
+          onChange={(html) => { if (html !== block.html) onChange({ ...block, html }) }}
+        />
+      )
     case 'photos':
       return <PhotoFields photos={block.photos} onChange={(photos) => onChange({ ...block, photos })} />
     case 'button':
