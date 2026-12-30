@@ -114,14 +114,14 @@ export function Footer() {
               href="http://honuvibe.ai"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-3 text-[15px] text-white/80 hover:text-white transition-colors"
+              className="inline-flex items-center gap-2.5 text-[13px] text-white/80 hover:text-white transition-colors"
             >
               <Image
                 src="/images/honuvibe-mark.png"
                 alt=""
                 width={118}
                 height={112}
-                className="h-7 w-auto"
+                className="h-6 w-auto"
               />
               <span>
                 {t.rich('credit', {
