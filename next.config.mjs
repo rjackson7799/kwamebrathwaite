@@ -94,6 +94,14 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      // Emails and the sandboxed email preview load these from other origins.
+      {
+        source: '/fonts/newsletter/:path*',
+        headers: [
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000' },
+        ],
+      },
       // Founder portal: noindex + no-store, on every locale variant + the
       // founder-side API routes (request-otp, sign-out, future profile API).
       {

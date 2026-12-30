@@ -1,4 +1,5 @@
 import type { NewsletterBlock } from './blocks'
+import type { FontId } from './fonts'
 
 /** Turns a newsletter into an Instagram carousel. Pure: drawing is in the browser. */
 
@@ -18,25 +19,53 @@ export interface Slide {
 export interface PhotoFrame {
   /** 1 fits the whole photo. Below shrinks it; above crops its edges. */
   zoom: number
-  /** From -1 (left or top) through 0 (center) to 1 (right or bottom). */
+  /** Where the photo's center is in its area: -1 (left or top edge), 0 (center), 1 (right or bottom edge). */
   x: number
   y: number
+  /** Missing on frames saved before dragging, when -1 and 1 meant the photo's edge touching the area's edge. */
+  free?: true
 }
 
-export const FONTS = {
-  playfair: 'Playfair Display (website headings)',
-  barlow: 'Barlow (website text)',
-  cormorant: 'Cormorant Garamond (elegant)',
-  baskerville: 'Libre Baskerville (book)',
-  'dm-serif': 'DM Serif Display (magazine)',
-  montserrat: 'Montserrat (modern)',
-  josefin: 'Josefin Sans (vintage)',
-  oswald: 'Oswald (tall and bold)',
-  bebas: 'Bebas Neue (poster, all capitals)',
-  archivo: 'Archivo Black (heavy)',
-  courier: 'Courier Prime (typewriter)',
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
 }
-export type FontId = keyof typeof FONTS
+
+export const MIN_ZOOM = 0.3
+export const MAX_ZOOM = 3
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** Keeps the photo's center in its area, so it can never be lost off the slide. Close to the middle snaps to it. */
+export function tidyFrame({ zoom, x, y }: PhotoFrame): PhotoFrame {
+  const place = (v: number) => (Math.abs(v) < 0.03 ? 0 : clamp(v, -1, 1))
+  return { zoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM), x: place(x), y: place(y), free: true }
+}
+
+/** Where to draw a photo of this shape, before the area cuts it off. */
+export function placePhoto(photo: { w: number; h: number }, area: Box, frame: PhotoFrame): Box {
+  const fit = Math.min(area.w / photo.w, area.h / photo.h) * frame.zoom
+  const w = photo.w * fit
+  const h = photo.h * fit
+  const [reachX, reachY] = frame.free ? [area.w, area.h] : [Math.abs(area.w - w), Math.abs(area.h - h)]
+  return {
+    x: area.x + (area.w - w) / 2 + (reachX / 2) * frame.x,
+    y: area.y + (area.h - h) / 2 + (reachY / 2) * frame.y,
+    w, h,
+  }
+}
+
+/** The frame that gives a photo's current place, so an edit starts from what is on screen. */
+export function frameOf(photo: Box, area: Box): PhotoFrame {
+  return {
+    zoom: Math.max(photo.w / area.w, photo.h / area.h),
+    x: (photo.x + photo.w / 2 - area.x - area.w / 2) / (area.w / 2),
+    y: (photo.y + photo.h / 2 - area.y - area.h / 2) / (area.h / 2),
+    free: true,
+  }
+}
 
 export interface Look {
   theme: 'black' | 'white' | 'sand' | 'gold'
