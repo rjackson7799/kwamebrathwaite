@@ -22,6 +22,13 @@ Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/sup
 - Full practice sends against a local stand-in for Supabase and Resend: three sends started at once, a dropped connection, rate limiting, a refused address, bounces, scheduling. Nobody got a duplicate.
 - Next.js 14 caches `fetch` (POSTs too) inside `force-dynamic` GET routes. It made the cron replay old answers. `lib/newsletter/db.ts` and the cron route turn caching off; keep it that way.
 
+### Instagram posts from a newsletter
+- [x] "Make Instagram post" on any issue opens an editor with ready-made slides (1080 x 1350) and a caption
+- [x] Edit words, photos, order and look. Remix changes the look and cover photo and keeps the words
+- [x] Download everything as a ZIP, or one slide. On phones, share straight to the Photos or Instagram app
+- Slides are drawn in the browser. Edits are saved in that browser only, so there is no database change
+- Photographs are always shown whole. Text is taken from the newsletter in full sentences, never reworded
+
 ### To go live (Ryan), in this order
 1. ~~Run the migration and the Vol. 1 template~~ Done December 29, 2026. 22 subscribers can be emailed. 28 older signups (April 10 to May 22) never confirmed by email and are left out.
 2. Resend: verify a separate sending domain, and add a webhook to `https://www.kwamebrathwaite.com/api/webhooks/resend` (with www: the bare domain redirects) for sent, delivered, bounced, complained, failed and suppressed.
