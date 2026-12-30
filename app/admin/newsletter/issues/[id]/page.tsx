@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/admin/StatusBadge'
 import { NewsletterTabs } from '@/components/admin/newsletter/NewsletterTabs'
 import { IssueEditor } from '@/components/admin/newsletter/IssueEditor'
 import { IssueProgress } from '@/components/admin/newsletter/IssueProgress'
-import { api, errorText } from '@/components/admin/newsletter/api'
+import { api, errorText, secondaryButton } from '@/components/admin/newsletter/api'
 import type { IssueDetail } from '@/lib/newsletter/types'
 
 export default function NewsletterIssuePage() {
@@ -35,7 +35,15 @@ export default function NewsletterIssuePage() {
           { label: 'Newsletter issues', href: '/admin/newsletter/issues' },
           { label: 'Issue' },
         ]}
-        actions={detail ? <StatusBadge status={detail.issue.status} size="md" /> : undefined}
+        actions={detail ? (
+          <>
+            {/* A new tab, so unsaved edits here are not lost. */}
+            <a href={`/admin/newsletter/issues/${id}/instagram`} target="_blank" rel="noopener" className={secondaryButton}>
+              Make Instagram post
+            </a>
+            <StatusBadge status={detail.issue.status} size="md" />
+          </>
+        ) : undefined}
       />
       <NewsletterTabs />
       <div className="p-8">
