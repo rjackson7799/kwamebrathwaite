@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
+import { joinBlocks, splitBlocks } from '@/lib/newsletter/blocks'
+import { FONTS } from '@/lib/newsletter/fonts'
 import type { IssueDetail, NewsletterAudience, NewsletterList } from '@/lib/newsletter/types'
-import { BlockEditor, Field } from './BlockEditor'
+import { BlockEditor, Field, Select } from './BlockEditor'
 import { api, cardClass, errorText, inputClass, plural, primaryButton, secondaryButton } from './api'
 
 interface Props {
@@ -49,6 +51,9 @@ export function IssueEditor({ detail, onReload }: Props) {
     setContent((c) => ({ ...c, ...patch }))
     setDirty(true)
   }
+
+  const { fonts, content: visible } = splitBlocks(content.blocks)
+  const setFonts = (patch: Partial<typeof fonts>) => edit({ blocks: joinBlocks({ ...fonts, ...patch }, visible) })
 
   async function run(name: string, action: () => Promise<string | void>) {
     setBusy(name)
@@ -111,7 +116,21 @@ export function IssueEditor({ detail, onReload }: Props) {
             onChange={(preview_text) => edit({ preview_text })}
           />
         </div>
-        <BlockEditor blocks={content.blocks} onChange={(blocks) => edit({ blocks })} />
+        <div className={`${cardClass} space-y-4`}>
+          <h2 className="text-sm font-medium text-gray-900">Fonts</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select label="Heading font" value={fonts.headingFont} options={FONTS} onChange={(headingFont) => setFonts({ headingFont })} />
+            <Select label="Text font" value={fonts.textFont} options={FONTS} onChange={(textFont) => setFonts({ textFont })} />
+          </div>
+          <button type="button" className={secondaryButton} disabled={fonts.textFont === fonts.headingFont}
+            onClick={() => setFonts({ textFont: fonts.headingFont })}>
+            {fonts.textFont === fonts.headingFont ? 'Fonts match' : 'Match text to heading font'}
+          </button>
+          <p className="text-xs text-gray-600">
+            Apple Mail and the &ldquo;view in browser&rdquo; page show these fonts. Gmail, Yahoo and Outlook show a similar standard font.
+          </p>
+        </div>
+        <BlockEditor blocks={visible} onChange={(blocks) => edit({ blocks: joinBlocks(fonts, blocks) })} />
       </div>
 
       <aside className="space-y-6">

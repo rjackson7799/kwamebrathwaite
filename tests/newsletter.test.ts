@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs'
 import { describe, it, expect, vi } from 'vitest'
-import { blockSchema, findIssueProblems, type NewsletterBlock } from '@/lib/newsletter/blocks'
+import { blockSchema, blocksSchema, draftBlocksSchema, findIssueProblems, joinBlocks, splitBlocks, type NewsletterBlock } from '@/lib/newsletter/blocks'
+import { FONT_IDS, FONT_SPECS, fontFaceCss } from '@/lib/newsletter/fonts'
 import { parseContacts, parseCsv, toCsvCell } from '@/lib/newsletter/csv'
 import { renderIssue, sanitizeEmailHtml, UNSUBSCRIBE_PLACEHOLDER } from '@/lib/newsletter/render'
 import { buildMessage, classifyResult } from '@/lib/newsletter/send'
@@ -74,6 +76,46 @@ describe('rendering', () => {
   it('strips scripts, handlers and unsafe links', () => {
     const out = sanitizeEmailHtml('<p onclick="x()" style="position:fixed">a</p><script>x</script><a href="javascript:x">b</a><img src=x onerror=y>')
     expect(out).not.toMatch(/script|onclick|onerror|javascript|<img|position/)
+  })
+})
+
+describe('fonts and photo placement', () => {
+  it('uses the chosen fonts, loads them from our own site, and keeps a fallback for Outlook', async () => {
+    const styled = joinBlocks({ headingFont: 'oswald', textFont: 'courier' }, splitBlocks(blocks).content)
+    expect(blocksSchema.parse(styled)).toEqual(styled)
+    expect(draftBlocksSchema.parse(styled)).toEqual(styled)
+    const { html, text } = await renderIssue({ ...options, blocks: styled })
+    expect(html).toContain('https://site.test/fonts/newsletter/oswald-600.woff2')
+    expect(html).toContain('https://site.test/fonts/newsletter/courier-400.woff2')
+    expect(html).toMatch(/<h2[^>]*font-family:[^>]*Oswald/)
+    expect(html).toMatch(/<!--\[if mso\]><style>[^<]*Courier New/)
+    expect(html).not.toContain('playfair')
+    expect(text).not.toContain('font')
+  })
+  it('uses the website fonts for issues made before fonts could be chosen', async () => {
+    const { html } = await renderIssue(options)
+    expect(html).toContain('/playfair-400.woff2')
+    expect(html).toContain('/barlow-400.woff2')
+  })
+  it('has a file for every font it names', () => {
+    for (const id of FONT_IDS) {
+      const files = fontFaceCss({ headingFont: id, textFont: id }).match(/\/fonts[^)]+/g) ?? []
+      expect(files.length).toBe(new Set([FONT_SPECS[id].heading, FONT_SPECS[id].text, FONT_SPECS[id].strong]).size)
+      for (const file of files) expect(existsSync(`public${file}`), file).toBe(true)
+    }
+  })
+  it('does not count the fonts as a block', () => {
+    const onlyFonts = joinBlocks({ headingFont: 'barlow', textFont: 'barlow' }, [])
+    expect(findIssueProblems({ subject: 'S', blocks: onlyFonts })).toEqual(['Add at least one block.'])
+    const [problem] = findIssueProblems({ subject: 'S', blocks: [...onlyFonts, { id: '1', type: 'text', html: '' }] })
+    expect(problem).toContain('block 1')
+  })
+  it('sizes and places a photo with attributes every email app understands', async () => {
+    const photos = { ...blocks[2], size: 'small', align: 'right' } as NewsletterBlock
+    const { html } = await renderIssue({ ...options, blocks: [photos] })
+    expect(html).toMatch(/<td[^>]*align="right"/)
+    expect(html).toMatch(/<table[^>]*width="50%"/)
+    expect(html).toMatch(/<img[^>]*width="280"/)
   })
 })
 

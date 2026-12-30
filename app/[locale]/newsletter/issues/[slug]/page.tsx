@@ -3,9 +3,10 @@ import { notFound } from 'next/navigation'
 import { getLocale, getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import type { NewsletterBlock } from '@/lib/newsletter/blocks'
+import { PHOTO_WIDTHS, splitBlocks, type ContentBlock } from '@/lib/newsletter/blocks'
 import { newsletterConfig } from '@/lib/newsletter/config'
 import { newsletterDb } from '@/lib/newsletter/db'
+import { FONT_SPECS, fontFaceCss, fontStack } from '@/lib/newsletter/fonts'
 import type { IssueSnapshot } from '@/lib/newsletter/types'
 import { sanitizeHtml } from '@/lib/utils/sanitize-html'
 
@@ -50,20 +51,23 @@ export default async function NewsletterIssuePage({ params }: Props) {
   if (!issue) notFound()
   const locale = await getLocale()
   const t = await getTranslations('newsletterIssue')
+  const { fonts, content } = splitBlocks(issue.blocks)
+  const heading = { fontFamily: fontStack(fonts.headingFont), fontWeight: FONT_SPECS[fonts.headingFont].heading }
 
   return (
     <div className="container-page section-spacing">
-      <article lang="en" className="max-w-2xl mx-auto py-12 md:py-20">
+      <article lang="en" className="max-w-2xl mx-auto py-12 md:py-20" style={{ fontFamily: fontStack(fonts.textFont) }}>
+        <style dangerouslySetInnerHTML={{ __html: fontFaceCss(fonts) }} />
         <p className="text-sm text-gray-meta mb-4">
           <time dateTime={issue.date}>
             {new Date(issue.date).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'America/New_York' })}
           </time>
         </p>
-        <h1 className="font-heading text-4xl md:text-5xl font-light leading-tight mb-10 text-black dark:text-[#F0F0F0]">
+        <h1 style={heading} className="text-4xl md:text-5xl leading-tight mb-10 text-black dark:text-[#F0F0F0]">
           {issue.subject}
         </h1>
         <div className="space-y-8">
-          {issue.blocks.map((block) => <PublicBlock key={block.id} block={block} />)}
+          {content.map((block) => <PublicBlock key={block.id} block={block} heading={heading} />)}
         </div>
         <p className="mt-16 pt-8 border-t border-gray-light dark:border-[#333333]" lang={locale}>
           <Link href={locale === 'en' ? '/newsletter' : `/${locale}/newsletter`} className="underline underline-offset-4 text-black dark:text-[#F0F0F0]">
@@ -75,12 +79,12 @@ export default async function NewsletterIssuePage({ params }: Props) {
   )
 }
 
-const HEADING = 'font-heading text-2xl md:text-3xl font-light text-black dark:text-[#F0F0F0]'
+const HEADING = 'text-2xl md:text-3xl text-black dark:text-[#F0F0F0]'
 
-function PublicBlock({ block }: { block: NewsletterBlock }) {
+function PublicBlock({ block, heading }: { block: ContentBlock; heading: React.CSSProperties }) {
   switch (block.type) {
     case 'heading':
-      return <h2 className={HEADING}>{block.text}</h2>
+      return <h2 style={heading} className={HEADING}>{block.text}</h2>
     case 'text':
       return (
         <div
@@ -90,7 +94,11 @@ function PublicBlock({ block }: { block: NewsletterBlock }) {
       )
     case 'photos':
       return (
-        <div className={`grid gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-3'][block.photos.length]}`}>
+        <div
+          className={`grid gap-4 ${['', '', 'sm:grid-cols-2', 'sm:grid-cols-3'][block.photos.length]} ${
+            { left: 'mr-auto', center: 'mx-auto', right: 'ml-auto' }[block.align ?? 'center']}`}
+          style={{ width: `${PHOTO_WIDTHS[block.size ?? 'full'] * 100}%` }}
+        >
           {block.photos.map((photo) => {
             // Already resized for email, so it does not need the image optimizer.
             // eslint-disable-next-line @next/next/no-img-element
@@ -113,7 +121,7 @@ function PublicBlock({ block }: { block: NewsletterBlock }) {
     case 'exhibitions':
       return (
         <section>
-          {block.title && <h2 className={`${HEADING} mb-4`}>{block.title}</h2>}
+          {block.title && <h2 style={heading} className={`${HEADING} mb-4`}>{block.title}</h2>}
           <ul className="divide-y divide-gray-light dark:divide-[#333333]">
             {block.items.map((item, i) => (
               <li key={i} className="py-4 text-gray-body dark:text-[#C0C0C0]">

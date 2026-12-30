@@ -1,16 +1,18 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd'
 import { RichTextEditor } from '@/components/admin/RichTextEditor'
 import { ImageUploader } from '@/components/admin/ImageUploader'
-import type { ExhibitionItem, NewsletterBlock, NewsletterPhoto } from '@/lib/newsletter/blocks'
+import type { ContentBlock, ExhibitionItem, NewsletterPhoto, PhotosBlock } from '@/lib/newsletter/blocks'
+import { htmlToText } from '@/lib/newsletter/instagram'
 import { api, cardClass, errorText, inputClass, secondaryButton } from './api'
 
-const LABELS: Record<NewsletterBlock['type'], string> = {
+const LABELS: Record<ContentBlock['type'], string> = {
   heading: 'Heading', text: 'Text', photos: 'Photos', button: 'Button', exhibitions: 'Exhibitions', divider: 'Divider',
 }
 
-function createBlock(type: NewsletterBlock['type']): NewsletterBlock {
+function createBlock(type: ContentBlock['type']): ContentBlock {
   const id = crypto.randomUUID()
   switch (type) {
     case 'heading': return { id, type, text: '' }
@@ -23,17 +25,28 @@ function createBlock(type: NewsletterBlock['type']): NewsletterBlock {
 }
 
 interface BlockEditorProps {
-  blocks: NewsletterBlock[]
-  onChange: (blocks: NewsletterBlock[]) => void
+  blocks: ContentBlock[]
+  onChange: (blocks: ContentBlock[]) => void
 }
 
 export function BlockEditor({ blocks, onChange }: BlockEditorProps) {
-  const update = (index: number, block: NewsletterBlock) => onChange(blocks.map((b, i) => (i === index ? block : b)))
+  const update = (index: number, block: ContentBlock) => onChange(blocks.map((b, i) => (i === index ? block : b)))
   const move = (index: number, by: number) => onChange(moveItem(blocks, index, by))
+
+  const [arranging, setArranging] = useState(false)
 
   return (
     <div className="space-y-4">
-      {blocks.map((block, index) => (
+      {blocks.length > 1 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={secondaryButton} aria-pressed={arranging} onClick={() => setArranging(!arranging)}>
+            {arranging ? 'Done arranging' : 'Drag to rearrange'}
+          </button>
+          {arranging && <p className="text-sm text-gray-600">Drag a section up or down.</p>}
+        </div>
+      )}
+      {arranging && <ArrangeList blocks={blocks} onChange={onChange} />}
+      {!arranging && blocks.map((block, index) => (
         <section key={block.id} aria-label={`${LABELS[block.type]}, block ${index + 1}`} className={cardClass}>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-medium text-gray-900">{index + 1}. {LABELS[block.type]}</h3>
@@ -51,7 +64,7 @@ export function BlockEditor({ blocks, onChange }: BlockEditorProps) {
 
       <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 flex flex-wrap items-center gap-2">
         <span className="text-sm text-gray-600 mr-2">Add a block:</span>
-        {(Object.keys(LABELS) as NewsletterBlock['type'][]).map((type) => (
+        {(Object.keys(LABELS) as ContentBlock['type'][]).map((type) => (
           <button
             key={type}
             type="button"
@@ -66,7 +79,52 @@ export function BlockEditor({ blocks, onChange }: BlockEditorProps) {
   )
 }
 
-function BlockFields({ block, onChange }: { block: NewsletterBlock; onChange: (b: NewsletterBlock) => void }) {
+/** One short line for each section, so long newsletters are easy to reorder. */
+function ArrangeList({ blocks, onChange }: BlockEditorProps) {
+  const drop = ({ source, destination }: DropResult) => {
+    if (destination) onChange(moveItem(blocks, source.index, destination.index - source.index))
+  }
+  return (
+    <DragDropContext onDragEnd={drop}>
+      <Droppable droppableId="blocks">
+        {(list) => (
+          <ol ref={list.innerRef} {...list.droppableProps}>
+            {blocks.map((block, index) => (
+              <Draggable key={block.id} draggableId={block.id} index={index}>
+                {(row, { isDragging }) => (
+                  <li ref={row.innerRef} {...row.draggableProps} {...row.dragHandleProps}
+                    className={`mb-2 flex items-center gap-3 rounded-md border bg-white p-3 text-sm ${isDragging ? 'border-black shadow-lg' : 'border-gray-200'}`}>
+                    <span aria-hidden="true" className="text-gray-400">⠿</span>
+                    <span className="w-20 shrink-0 font-medium text-gray-900">{LABELS[block.type]}</span>
+                    <span className="min-w-0 truncate text-gray-600">{describe(block)}</span>
+                    {block.type === 'photos' && block.photos.map((photo) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={photo.url} src={photo.url} alt="" draggable={false} className="h-10 w-10 object-cover" />
+                    ))}
+                  </li>
+                )}
+              </Draggable>
+            ))}
+            {list.placeholder}
+          </ol>
+        )}
+      </Droppable>
+    </DragDropContext>
+  )
+}
+
+function describe(block: ContentBlock): string {
+  switch (block.type) {
+    case 'heading': return block.text
+    case 'text': return htmlToText(block.html)
+    case 'photos': return block.photos.length ? '' : 'No photo yet'
+    case 'button': return block.label
+    case 'exhibitions': return [block.title, `${block.items.length} listed`].filter(Boolean).join(', ')
+    case 'divider': return ''
+  }
+}
+
+function BlockFields({ block, onChange }: { block: ContentBlock; onChange: (b: ContentBlock) => void }) {
   switch (block.type) {
     case 'heading':
       return (
@@ -84,7 +142,7 @@ function BlockFields({ block, onChange }: { block: NewsletterBlock; onChange: (b
         />
       )
     case 'photos':
-      return <PhotoFields photos={block.photos} onChange={(photos) => onChange({ ...block, photos })} />
+      return <PhotoFields block={block} onChange={(patch) => onChange({ ...block, ...patch })} />
     case 'button':
       return (
         <div className="grid gap-4 md:grid-cols-2">
@@ -104,7 +162,9 @@ function BlockFields({ block, onChange }: { block: NewsletterBlock; onChange: (b
   }
 }
 
-function PhotoFields({ photos, onChange }: { photos: NewsletterPhoto[]; onChange: (p: NewsletterPhoto[]) => void }) {
+function PhotoFields({ block, onChange: change }: { block: PhotosBlock; onChange: (patch: Partial<PhotosBlock>) => void }) {
+  const { photos, size = 'full', align = 'center' } = block
+  const onChange = (next: NewsletterPhoto[]) => change({ photos: next })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -127,28 +187,56 @@ function PhotoFields({ photos, onChange }: { photos: NewsletterPhoto[]; onChange
 
   return (
     <div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {photos.map((photo, i) => {
-          const set = (patch: Partial<NewsletterPhoto>) => onChange(photos.map((p, j) => (j === i ? { ...p, ...patch } : p)))
-          return (
-            <div key={photo.url} className="space-y-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo.url} alt="" className="w-full h-auto border border-gray-200 rounded" />
-              <Field label="Description (required)" value={photo.alt} onChange={(alt) => set({ alt })} />
-              <Field label="Caption" value={photo.caption} onChange={(caption) => set({ caption })} />
-              <Field label="Link" type="url" placeholder="https://" value={photo.link} onChange={(link) => set({ link })} />
-              <RowActions
-                name={`photo ${i + 1}`} isFirst={i === 0} isLast={i === photos.length - 1}
-                onMove={(by) => onChange(moveItem(photos, i, by))}
-                onRemove={() => onChange(photos.filter((_, j) => j !== i))}
-              />
+      <DragDropContext onDragEnd={({ source, destination }) => {
+        if (destination) onChange(moveItem(photos, source.index, destination.index - source.index))
+      }}>
+        <Droppable droppableId={block.id} direction="horizontal">
+          {(list) => (
+            <div ref={list.innerRef} {...list.droppableProps} className="flex overflow-x-auto pb-2">
+              {photos.map((photo, i) => {
+                const set = (patch: Partial<NewsletterPhoto>) => onChange(photos.map((p, j) => (j === i ? { ...p, ...patch } : p)))
+                return (
+                  <Draggable key={photo.url} draggableId={photo.url} index={i} isDragDisabled={photos.length < 2}>
+                    {(item) => (
+                      <div ref={item.innerRef} {...item.draggableProps} className="mr-4 min-w-36 max-w-56 flex-1 space-y-3 bg-white">
+                        <div {...item.dragHandleProps} aria-label={`Drag photo ${i + 1} to reorder`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photo.url} alt="" draggable={false} className="w-full h-auto border border-gray-200 rounded" />
+                        </div>
+                        <Field label="Description (required)" value={photo.alt} onChange={(alt) => set({ alt })} />
+                        <Field label="Caption" value={photo.caption} onChange={(caption) => set({ caption })} />
+                        <Field label="Link" type="url" placeholder="https://" value={photo.link} onChange={(link) => set({ link })} />
+                        <RowActions
+                          name={`photo ${i + 1}`} isFirst={i === 0} isLast={i === photos.length - 1}
+                          onMove={(by) => onChange(moveItem(photos, i, by))}
+                          onRemove={() => onChange(photos.filter((_, j) => j !== i))}
+                        />
+                      </div>
+                    )}
+                  </Draggable>
+                )
+              })}
+              {list.placeholder}
+              {photos.length < 3 && !busy && (
+                <div className="min-w-36 max-w-56 flex-1">
+                  <ImageUploader bucket="newsletter" value={null} aspectRatio="4/3" maxSizeMB={50} onChange={(url) => prepare(url)} />
+                </div>
+              )}
             </div>
-          )
-        })}
-        {photos.length < 3 && !busy && (
-          <ImageUploader bucket="newsletter" value={null} aspectRatio="4/3" maxSizeMB={50} onChange={(url) => prepare(url)} />
-        )}
-      </div>
+          )}
+        </Droppable>
+      </DragDropContext>
+      {photos.length > 1 && <p className="text-xs text-gray-600">Drag a photo left or right to change the order.</p>}
+      {photos.length > 0 && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Select label={photos.length > 1 ? 'Width of the row' : 'Photo size'} value={size} onChange={(v) => change({ size: v })}
+            options={{ small: 'Small (half width)', medium: 'Medium (three quarters)', full: 'Full width' }} />
+          {size !== 'full' && (
+            <Select label="Position" value={align} onChange={(v) => change({ align: v })}
+              options={{ left: 'Left', center: 'Center', right: 'Right' }} />
+          )}
+        </div>
+      )}
       {busy && <p role="status" className="mt-3 text-sm text-gray-600">Preparing the photo for email…</p>}
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
     </div>
@@ -285,6 +373,22 @@ export function Field({ label, value, onChange, type = 'text', placeholder }: {
     <label className="block">
       <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
       <input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={inputClass} />
+    </label>
+  )
+}
+
+export function Select<T extends string>({ label, value, options, onChange }: {
+  label: string
+  value: T
+  options: Record<T, string>
+  onChange: (value: T) => void
+}) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
+      <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {(Object.keys(options) as T[]).map((key) => <option key={key} value={key}>{options[key]}</option>)}
+      </select>
     </label>
   )
 }

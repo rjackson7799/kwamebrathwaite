@@ -1,7 +1,7 @@
 # Project Progress Tracker
 ## Kwame Brathwaite Archive Website
 
-**Last Updated:** December 29, 2026
+**Last Updated:** December 30, 2026
 
 ---
 
@@ -17,6 +17,10 @@ Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/sup
 - [x] Resend webhook, one-click unsubscribe, public page per issue, `/newsletter` signup page
 - [x] Privacy policy draft in en/fr/ja. **The client must approve the wording, and fr/ja need a human read.**
 
+- [x] Fonts per issue (the same 11 as Instagram). Stored as a hidden `style` block inside `blocks`, so there is no migration. Gmail, Yahoo and Outlook show a fallback font
+- [x] Photo rows: small, medium or full width, placed left, center or right. Drag sections ("Drag to rearrange") and photos into order
+- Font files are in `public/fonts/newsletter`. Sent emails link to them, so never rename or remove them
+
 ### Verified
 - `tests/newsletter.test.ts`, and the database checks in `docs/migrations/tests/newsletter-module.test.sql` on a throwaway Postgres.
 - Full practice sends against a local stand-in for Supabase and Resend: three sends started at once, a dropped connection, rate limiting, a refused address, bounces, scheduling. Nobody got a duplicate.
@@ -26,7 +30,7 @@ Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/sup
 - [x] "Make Instagram post" on any issue opens an editor with ready-made slides (1080 x 1350) and a caption
 - [x] Edit words, photos, order and look. Remix changes the look and cover photo and keeps the words
 - [x] Download everything as a ZIP, or one slide. On phones, share straight to the Photos or Instagram app
-- [x] 11 fonts, chosen apart for headings and text or matched. Lettering size for the post and per slide. Photos can be enlarged, shrunk, moved and centered
+- [x] 11 fonts, chosen apart for headings and text or matched. Lettering size for the post and per slide. Drag a photo on the slide to move it, or a corner to resize it (sliders do the same)
 - Slides are drawn in the browser. Edits are saved in that browser only, so there is no database change
 - Photographs are shown whole unless someone enlarges them. Text is taken from the newsletter in full sentences, never reworded
 

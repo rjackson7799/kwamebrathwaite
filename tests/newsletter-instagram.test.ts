@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NewsletterBlock } from '@/lib/newsletter/blocks'
-import { buildPost, firstSentences, htmlToText, LOOKS, MAX_CAPTION, remixPost, upgradePost } from '@/lib/newsletter/instagram'
+import { buildPost, firstSentences, frameOf, placePhoto, tidyFrame, htmlToText, LOOKS, MAX_CAPTION, remixPost, upgradePost } from '@/lib/newsletter/instagram'
 import { createZip } from '@/lib/utils/zip'
 
 const photo = (n: number) => ({ url: `https://x.test/${n}.jpg`, alt: `Photo ${n}`, caption: `Caption ${n}`, link: '' })
@@ -90,4 +90,23 @@ it('writes a ZIP with the standard checksum', () => {
   expect(view.getUint32(0, true)).toBe(0x04034b50)
   expect(view.getUint32(14, true)).toBe(0xcbf43926)
   expect(view.getUint32(zip.length - 22, true)).toBe(0x06054b50)
+})
+
+describe('placing a photo', () => {
+  const area = { x: 0, y: 100, w: 1000, h: 800 }
+  const photo = { w: 500, h: 500 }
+
+  it('keeps photos saved before dragging exactly where they were', () => {
+    expect(placePhoto(photo, area, { zoom: 1, x: 1, y: -1 })).toEqual({ x: 200, y: 100, w: 800, h: 800 })
+  })
+  it('reads the same place back, so the first drag does not jump', () => {
+    for (const frame of [{ zoom: 1, x: 1, y: -1 }, { zoom: 2, x: -0.5, y: 0.4 }, { zoom: 0.4, x: 0, y: 1 }]) {
+      const box = placePhoto(photo, area, frame)
+      const again = placePhoto(photo, area, frameOf(box, area))
+      for (const key of ['x', 'y', 'w', 'h'] as const) expect(again[key]).toBeCloseTo(box[key])
+    }
+  })
+  it('never lets a photo leave the slide, and snaps to the middle', () => {
+    expect(tidyFrame({ zoom: 99, x: -5, y: 0.01 })).toEqual({ zoom: 3, x: -1, y: 0, free: true })
+  })
 })

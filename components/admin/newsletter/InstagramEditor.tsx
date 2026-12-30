@@ -1,16 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
 import { MediaBrowserModal } from '@/components/admin/MediaBrowserModal'
 import {
-  buildPost, FONTS, MAX_CAPTION, MAX_SLIDES, remixPost, upgradePost,
+  buildPost, frameOf, MAX_CAPTION, MAX_SLIDES, MAX_ZOOM, MIN_ZOOM, remixPost, tidyFrame, upgradePost,
   type InstagramPost, type Look, type PhotoFrame, type Slide,
 } from '@/lib/newsletter/instagram'
+import { FONTS } from '@/lib/newsletter/fonts'
 import type { IssueDetail } from '@/lib/newsletter/types'
 import { createZip } from '@/lib/utils/zip'
+import { Select } from './BlockEditor'
 import { api, cardClass, errorText, inputClass, plural, primaryButton, secondaryButton } from './api'
-import { drawSlide, HEIGHT, slideToJpeg, WIDTH, type Fit } from './instagramCanvas'
+import { PhotoHandles } from './PhotoHandles'
+import { drawSlide, HEIGHT, slideToJpeg, WIDTH, type Drawing, type Fit } from './instagramCanvas'
 
 const KIND_NAMES: Record<Slide['kind'], string> = {
   cover: 'Cover', text: 'Text', photo: 'Photo', list: 'List', closing: 'Closing',
@@ -39,6 +42,9 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   const [selected, setSelected] = useState(post.slides[0].id)
   const [beforeRemix, setBeforeRemix] = useState<InstagramPost | null>(null)
   const [fits, setFits] = useState<Record<string, Fit>>({})
+  /** The large slide as last drawn, and the photo's place while it is being dragged. */
+  const [drawing, setDrawing] = useState<{ id: string; photo: Drawing['photo'] } | null>(null)
+  const [dragged, setDragged] = useState<{ id: string; frame: PhotoFrame } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [picking, setPicking] = useState(false)
@@ -66,8 +72,15 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   const slide = post.slides[index]
   const setSlides = (slides: Slide[]) => change({ ...post, slides })
   const edit = (patch: Partial<Slide>) => setSlides(post.slides.map((s) => (s === slide ? { ...s, ...patch } : s)))
-  const frame: PhotoFrame = slide.frame ?? { zoom: 1, x: 0, y: 0 }
-  const setFrame = (patch: Partial<PhotoFrame>) => edit({ frame: { ...frame, ...patch } })
+  const placed = drawing?.id === slide.id ? drawing.photo : null
+  const liveFrame = dragged?.id === slide.id ? dragged.frame : slide.frame
+  // Read back from the drawing, so an edit always starts from what is on screen.
+  const frame: PhotoFrame = liveFrame?.free || !placed
+    ? liveFrame ?? { zoom: 1, x: 0, y: 0 }
+    : frameOf(placed.box, placed.area)
+  const setFrame = (patch: Partial<PhotoFrame>) => edit({ frame: tidyFrame({ ...frame, ...patch }) })
+  const shownSlide = useMemo(
+    () => (dragged?.id === slide.id ? { ...slide, frame: dragged.frame } : slide), [slide, dragged])
   const setLook = (patch: Partial<Look>) => change({ ...post, look: { ...post.look, ...patch } })
 
   function move(by: number) {
@@ -176,16 +189,16 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
           These settings apply to every slide. Remix changes the look and the cover photo, and keeps your words and sizes. Edits are saved in this browser only.
         </p>
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-          <Choice label="Color" value={post.look.theme} onChange={(theme) => setLook({ theme })}
+          <Select label="Color" value={post.look.theme} onChange={(theme) => setLook({ theme })}
             options={{ black: 'Black', white: 'White', sand: 'Sand', gold: 'Gold' }} />
-          <Choice label="Photo placement" value={post.look.photoAt} onChange={(photoAt) => setLook({ photoAt })}
+          <Select label="Photo placement" value={post.look.photoAt} onChange={(photoAt) => setLook({ photoAt })}
             options={{ top: 'Above the words', bottom: 'Below the words' }} />
-          <Choice label="Text position" value={post.look.align} onChange={(align) => setLook({ align })}
+          <Select label="Text position" value={post.look.align} onChange={(align) => setLook({ align })}
             options={{ left: 'Left', center: 'Center' }} />
         </div>
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <Choice label="Heading font" value={post.look.headingFont} onChange={(headingFont) => setLook({ headingFont })} options={FONTS} />
-          <Choice label="Text font" value={post.look.textFont} onChange={(textFont) => setLook({ textFont })} options={FONTS} />
+          <Select label="Heading font" value={post.look.headingFont} onChange={(headingFont) => setLook({ headingFont })} options={FONTS} />
+          <Select label="Text font" value={post.look.textFont} onChange={(textFont) => setLook({ textFont })} options={FONTS} />
           <Slider label="Heading size" value={post.look.headingSize} min={0.6} max={1.6} onChange={(headingSize) => setLook({ headingSize })} />
           <Slider label="Text size" value={post.look.textSize} min={0.6} max={1.6} onChange={(textSize) => setLook({ textSize })} />
         </div>
@@ -214,7 +227,7 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
             className={`w-28 shrink-0 rounded border-2 p-0.5 ${s === slide ? 'border-black' : 'border-transparent hover:border-gray-300'}`}
           >
             <SlideCanvas slide={s} look={post.look} label=""
-              onFit={(fit) => setFits((all) => (all[s.id] === fit ? all : { ...all, [s.id]: fit }))} />
+              onDraw={({ fit }) => setFits((all) => (all[s.id] === fit ? all : { ...all, [s.id]: fit }))} />
             <span className="block mt-1 text-xs text-gray-600">{i + 1}. {KIND_NAMES[s.kind]}</span>
           </button>
         ))}
@@ -222,7 +235,20 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="self-start border border-gray-200 lg:sticky lg:top-4">
-          <SlideCanvas slide={slide} look={post.look} label={`Slide ${index + 1}: ${slide.heading || slide.body || 'photo'}`} />
+          <div className="relative">
+            <SlideCanvas slide={shownSlide} look={post.look} label={`Slide ${index + 1}: ${slide.heading || slide.body || 'photo'}`}
+              onDraw={({ photo }) => setDrawing({ id: slide.id, photo })} />
+            {slide.photo && placed && (
+              <PhotoHandles
+                key={slide.id} box={placed.box} area={placed.area} frame={frame}
+                onDrag={(next) => setDragged({ id: slide.id, frame: next })}
+                onDrop={(next) => { setDragged(null); if (next) edit({ frame: next }) }}
+              />
+            )}
+          </div>
+          {slide.photo && (
+            <p className="border-t border-gray-200 p-2 text-xs text-gray-600">Drag the photo to move it. Drag a corner to resize it.</p>
+          )}
         </div>
 
         <div className="space-y-6">
@@ -276,7 +302,7 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
             {slide.photo && (
               <div role="group" aria-label="Photo size and position" className="space-y-3">
                 <div className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-                  <Slider label="Photo size" value={frame.zoom} min={0.3} max={2} onChange={(zoom) => setFrame({ zoom })} />
+                  <Slider label="Photo size" value={frame.zoom} min={MIN_ZOOM} max={MAX_ZOOM} onChange={(zoom) => setFrame({ zoom })} />
                   <Slider label="Move left or right" value={frame.x} min={-1} max={1} onChange={(x) => setFrame({ x })} />
                   <Slider label="Move up or down" value={frame.y} min={-1} max={1} onChange={(y) => setFrame({ y })} />
                 </div>
@@ -286,11 +312,7 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
                     Reset photo
                   </button>
                 </div>
-                <p className="text-xs text-gray-600">
-                  {frame.zoom > 1
-                    ? 'Above 100%, the edges of the photograph may be cut off.'
-                    : 'The whole photograph shows. If it does not move, it already fills the space. Change its size first.'}
-                </p>
+                <p className="text-xs text-gray-600">Any part of the photograph that goes past its space is cut off.</p>
               </div>
             )}
             <button type="button" className={secondaryButton} disabled={!!busy}
@@ -338,11 +360,11 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   )
 }
 
-function SlideCanvas({ slide, look, label, onFit }: { slide: Slide; look: Look; label: string; onFit?: (fit: Fit) => void }) {
+function SlideCanvas({ slide, look, label, onDraw }: { slide: Slide; look: Look; label: string; onDraw?: (drawing: Drawing) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const fit = useRef(onFit)
-  fit.current = onFit
+  const report = useRef(onDraw)
+  report.current = onDraw
 
   useEffect(() => {
     let current = true
@@ -354,7 +376,7 @@ function SlideCanvas({ slide, look, label, onFit }: { slide: Slide; look: Look; 
       canvas.height = HEIGHT
       canvas.getContext('2d')?.drawImage(target, 0, 0)
       setError(null)
-      fit.current?.(result)
+      report.current?.(result)
     }).catch((e) => { if (current) setError(errorText(e)) })
     return () => { current = false }
   }, [slide, look])
@@ -365,22 +387,6 @@ function SlideCanvas({ slide, look, label, onFit }: { slide: Slide; look: Look; 
         {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />
       {error && <span className="block p-1 text-xs text-red-700">{error}</span>}
     </>
-  )
-}
-
-function Choice<T extends string>({ label, value, options, onChange }: {
-  label: string
-  value: T
-  options: Record<T, string>
-  onChange: (value: T) => void
-}) {
-  return (
-    <label className="block">
-      <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
-      <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {(Object.keys(options) as T[]).map((key) => <option key={key} value={key}>{options[key]}</option>)}
-      </select>
-    </label>
   )
 }
 

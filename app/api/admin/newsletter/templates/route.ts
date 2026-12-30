@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { successResponse } from '@/lib/api/response'
 import { logActivity } from '@/lib/api/admin'
+import { splitBlocks } from '@/lib/newsletter/blocks'
 import { newsletterDb } from '@/lib/newsletter/db'
 import { adminRoute, readJson, UserError } from '@/lib/newsletter/http'
 import { loadIssue } from '@/lib/newsletter/issues'
@@ -20,7 +21,7 @@ export const POST = adminRoute(async (request, { user }) => {
   if (!parsed.success) throw new UserError('Enter a template name of up to 200 characters.')
   const { name, issue_id } = parsed.data
   const issue = await loadIssue(issue_id)
-  if (issue.blocks.length === 0) throw new UserError('Add at least one block before saving a template.')
+  if (splitBlocks(issue.blocks).content.length === 0) throw new UserError('Add at least one block before saving a template.')
 
   const { data, error } = await newsletterDb().from('newsletter_templates').insert({
     name, subject: issue.subject, preview_text: issue.preview_text, blocks: issue.blocks, created_by: user.id,
