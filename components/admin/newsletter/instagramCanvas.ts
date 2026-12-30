@@ -1,4 +1,5 @@
 import type { Look, Slide } from '@/lib/newsletter/instagram'
+import { getSlideFont } from './instagramFonts'
 
 export const WIDTH = 1080
 export const HEIGHT = 1350
@@ -56,16 +57,19 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, font: string): string
   return line ? [...lines, line] : lines
 }
 
-/** Draws one slide. Returns false when the words do not fit even at the smallest size. */
-export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: Look): Promise<boolean> {
-  const css = getComputedStyle(document.documentElement)
-  const sans = `${css.getPropertyValue('--font-sans') || 'Barlow'}, sans-serif`
-  const headingFamily = look.font === 'serif' ? `${css.getPropertyValue('--font-serif') || 'Georgia'}, serif` : sans
-  const headingWeight = look.font === 'serif' ? 400 : 500
+/** "smaller": the lettering was reduced to fit. "over": it does not fit even then. */
+export type Fit = 'ok' | 'smaller' | 'over'
+
+/** Draws one slide and reports how its words fit. */
+export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: Look): Promise<Fit> {
+  const headingFont = getSlideFont(look.headingFont)
+  const textFont = getSlideFont(look.textFont)
   const [image] = await Promise.all([
-    // A font that cannot load (Android has no Arial, the named fallback) must not stop the slide.
     slide.photo ? loadImage(slide.photo) : null,
-    ...[`${headingWeight} 40px ${headingFamily}`, `400 40px ${sans}`, `600 40px ${sans}`].map((f) => document.fonts.load(f).catch(() => [])),
+    // Only the first name in the list: the rest are fallbacks some devices do not have,
+    // and one missing fallback would end the wait before the real font arrives.
+    ...([[headingFont.heading, headingFont], [textFont.text, textFont], [textFont.strong, textFont]] as const)
+      .map(([weight, font]) => document.fonts.load(`${weight} 40px ${font.family.split(',')[0]}`).catch(() => [])),
   ])
 
   // Drawn off screen first, so an older, slower drawing never shows half done.
@@ -78,6 +82,8 @@ export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: L
   ctx.fillStyle = color.bg
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
+  const headingScale = look.headingSize * (slide.size ?? 1)
+  const textScale = look.textSize * (slide.size ?? 1)
   const layOut = (scale: number): Line[] => {
     const lines: Line[] = []
     const add = (text: string, font: string, size: number, spacing: number, fill: string) =>
@@ -85,12 +91,12 @@ export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: L
     const gap = (height: number) => lines.push({ text: '', font: '', color: '', height })
 
     if (slide.heading.trim()) {
-      const size = Math.round((slide.kind === 'cover' || slide.kind === 'closing' ? 82 : 74) * scale)
-      add(slide.heading, `${headingWeight} ${size}px ${headingFamily}`, size, 1.18, color.fg)
+      const size = Math.round((slide.kind === 'cover' || slide.kind === 'closing' ? 82 : 74) * headingScale * scale)
+      add(slide.heading, `${headingFont.heading} ${size}px ${headingFont.family}`, size, 1.18, color.fg)
     }
     if (slide.body.trim()) {
       if (lines.length) gap(36 * scale)
-      const size = Math.round((slide.kind === 'photo' ? 32 : slide.kind === 'list' ? 36 : 50) * scale)
+      const size = Math.round((slide.kind === 'photo' ? 32 : slide.kind === 'list' ? 36 : 50) * textScale * scale)
       let first = true
       for (const paragraph of slide.body.split('\n')) {
         if (!paragraph.trim()) {
@@ -99,7 +105,7 @@ export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: L
           continue
         }
         const bold = slide.kind === 'list' && first
-        add(paragraph, `${bold ? 600 : 400} ${size}px ${sans}`, size, 1.4,
+        add(paragraph, `${bold ? textFont.strong : textFont.text} ${size}px ${textFont.family}`, size, 1.4,
           slide.kind === 'photo' || (slide.kind === 'list' && !first) ? color.soft : color.fg)
         first = false
       }
@@ -108,7 +114,8 @@ export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: L
   }
 
   const heightOf = (lines: Line[]) => lines.reduce((sum, line) => sum + line.height, 0)
-  const room = image ? HEIGHT * 0.42 : HEIGHT - MARGIN * 2 - 70
+  // Bigger lettering may take space from the photo, up to a point.
+  const room = image ? HEIGHT * (Math.max(headingScale, textScale) > 1 ? 0.6 : 0.42) : HEIGHT - MARGIN * 2 - 70
   let scale = 1
   let lines = layOut(scale)
   while (heightOf(lines) > room && scale > 0.6) {
@@ -119,18 +126,27 @@ export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: L
 
   let y: number
   if (image) {
-    // The whole photograph always shows. Nothing is cropped or covered with text.
-    const textArea = lines.length ? textHeight + MARGIN * 1.4 : 0
-    const fit = Math.min(WIDTH / image.naturalWidth, (HEIGHT - textArea) / image.naturalHeight)
+    // The photo has its own area, so words never cover it. All of it shows unless someone enlarges it.
+    const top = look.photoAt === 'top'
+    const areaHeight = Math.round(HEIGHT - (lines.length ? textHeight + MARGIN * 1.4 : 0))
+    const areaTop = top ? 0 : HEIGHT - areaHeight
+    const { zoom, x, y: down } = slide.frame ?? { zoom: 1, x: 0, y: !lines.length ? 0 : top ? -1 : 1 }
+    const fit = Math.min(WIDTH / image.naturalWidth, areaHeight / image.naturalHeight) * zoom
     const w = image.naturalWidth * fit
     const h = image.naturalHeight * fit
-    const spare = HEIGHT - h - textHeight
-    const top = look.photoAt === 'top'
-    // With no words the photo is centered; otherwise it sits against one edge.
-    ctx.drawImage(image, (WIDTH - w) / 2, !lines.length ? (HEIGHT - h) / 2 : top ? 0 : HEIGHT - h, w, h)
-    y = top ? h + spare / 2 : spare / 2
+    const photoTop = areaTop + (areaHeight - h) / 2 + (Math.abs(areaHeight - h) / 2) * down
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, areaTop, WIDTH, areaHeight)
+    ctx.clip()
+    ctx.drawImage(image, (WIDTH - w) / 2 + (Math.abs(WIDTH - w) / 2) * x, photoTop, w, h)
+    ctx.restore()
+    // Center the words in the space the photo leaves.
+    y = top
+      ? (Math.min(areaHeight, photoTop + h) + HEIGHT - textHeight) / 2
+      : (Math.max(areaTop, photoTop) - textHeight) / 2
   } else {
-    ctx.font = `600 24px ${sans}`
+    ctx.font = `${textFont.strong} 24px ${textFont.family}`
     ctx.fillStyle = color.soft
     ctx.textAlign = look.align
     ctx.textBaseline = 'top'
@@ -152,7 +168,7 @@ export async function drawSlide(canvas: HTMLCanvasElement, slide: Slide, look: L
   canvas.width = WIDTH
   canvas.height = HEIGHT
   canvas.getContext('2d')?.drawImage(buffer, 0, 0)
-  return textHeight <= room
+  return textHeight > room ? 'over' : scale < 1 ? 'smaller' : 'ok'
 }
 
 export async function slideToJpeg(slide: Slide, look: Look): Promise<Blob> {
