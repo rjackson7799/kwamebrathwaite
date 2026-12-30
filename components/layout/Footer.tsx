@@ -31,7 +31,7 @@ export function Footer() {
             htmlFor="footer-email"
             className="block mb-3 text-[11px] uppercase tracking-[0.12em] text-white/65"
           >
-            Subscribe to updates
+            {t('newsletter.title')}
           </label>
           <form
             onSubmit={handleSubmit}

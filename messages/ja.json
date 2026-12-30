@@ -520,7 +520,7 @@
   },
   "footer": {
     "newsletter": {
-      "title": "最新情報を受け取る",
+      "title": "ニュースレターに登録する",
       "placeholder": "メールアドレスを入力",
       "subscribe": "登録",
       "success": "メールをご確認のうえ、登録を完了してください。",
