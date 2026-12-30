@@ -26,8 +26,9 @@ Design: [docs/superpowers/specs/2026-12-29-newsletter-module-design.md](docs/sup
 - [x] "Make Instagram post" on any issue opens an editor with ready-made slides (1080 x 1350) and a caption
 - [x] Edit words, photos, order and look. Remix changes the look and cover photo and keeps the words
 - [x] Download everything as a ZIP, or one slide. On phones, share straight to the Photos or Instagram app
+- [x] 11 fonts, chosen apart for headings and text or matched. Lettering size for the post and per slide. Photos can be enlarged, shrunk, moved and centered
 - Slides are drawn in the browser. Edits are saved in that browser only, so there is no database change
-- Photographs are always shown whole. Text is taken from the newsletter in full sentences, never reworded
+- Photographs are shown whole unless someone enlarges them. Text is taken from the newsletter in full sentences, never reworded
 
 ### To go live (Ryan), in this order
 1. ~~Run the migration and the Vol. 1 template~~ Done December 29, 2026. 22 subscribers can be emailed. 28 older signups (April 10 to May 22) never confirmed by email and are left out.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NewsletterBlock } from '@/lib/newsletter/blocks'
-import { buildPost, firstSentences, htmlToText, LOOKS, MAX_CAPTION, remixPost } from '@/lib/newsletter/instagram'
+import { buildPost, firstSentences, htmlToText, LOOKS, MAX_CAPTION, remixPost, upgradePost } from '@/lib/newsletter/instagram'
 import { createZip } from '@/lib/utils/zip'
 
 const photo = (n: number) => ({ url: `https://x.test/${n}.jpg`, alt: `Photo ${n}`, caption: `Caption ${n}`, link: '' })
@@ -43,6 +43,26 @@ describe('newsletter to Instagram', () => {
     expect(firstSentences('One is here. Two is here. Three is here.', 26)).toBe('One is here. Two is here.')
     expect(firstSentences('No full stop in this very long line', 12)).toBe('No full…')
     expect(htmlToText('<p>A&nbsp;&lt;b&gt;</p><p>C</p>')).toBe('A <b> C')
+  })
+
+  it('opens posts saved before fonts and sizes could be chosen', () => {
+    const old = { ...post, look: { theme: 'gold', photoAt: 'bottom', font: 'sans', align: 'center' } } as unknown as typeof post
+    expect(upgradePost(old).look).toEqual({
+      theme: 'gold', photoAt: 'bottom', align: 'center', headingFont: 'barlow', textFont: 'barlow', headingSize: 1, textSize: 1,
+    })
+    expect(upgradePost(post)).toEqual(post)
+  })
+
+  it('remix keeps lettering sizes, and drops framing made for another photo', () => {
+    const edited = {
+      ...post,
+      look: { ...post.look, headingSize: 1.4 },
+      slides: post.slides.map((s) => ({ ...s, size: 1.2, ...(s.photo ? { frame: { zoom: 2, x: 1, y: 0 } } : {}) })),
+    }
+    const next = remixPost(edited)
+    expect(next.look.headingSize).toBe(1.4)
+    expect(next.slides.every((s) => s.size === 1.2)).toBe(true)
+    next.slides.forEach((s, i) => expect(s.frame).toEqual(s.photo === edited.slides[i].photo ? edited.slides[i].frame : undefined))
   })
 
   it('remix changes the look and cover, and never the words on text slides', () => {

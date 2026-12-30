@@ -9,13 +9,43 @@ export interface Slide {
   heading: string
   body: string
   photo: string
+  /** Missing means the whole photo, placed by the layout. */
+  frame?: PhotoFrame
+  /** Lettering on this slide compared with the rest of the post. */
+  size?: number
 }
+
+export interface PhotoFrame {
+  /** 1 fits the whole photo. Below shrinks it; above crops its edges. */
+  zoom: number
+  /** From -1 (left or top) through 0 (center) to 1 (right or bottom). */
+  x: number
+  y: number
+}
+
+export const FONTS = {
+  playfair: 'Playfair Display (website headings)',
+  barlow: 'Barlow (website text)',
+  cormorant: 'Cormorant Garamond (elegant)',
+  baskerville: 'Libre Baskerville (book)',
+  'dm-serif': 'DM Serif Display (magazine)',
+  montserrat: 'Montserrat (modern)',
+  josefin: 'Josefin Sans (vintage)',
+  oswald: 'Oswald (tall and bold)',
+  bebas: 'Bebas Neue (poster, all capitals)',
+  archivo: 'Archivo Black (heavy)',
+  courier: 'Courier Prime (typewriter)',
+}
+export type FontId = keyof typeof FONTS
 
 export interface Look {
   theme: 'black' | 'white' | 'sand' | 'gold'
   photoAt: 'top' | 'bottom'
-  font: 'serif' | 'sans'
+  headingFont: FontId
+  textFont: FontId
   align: 'left' | 'center'
+  headingSize: number
+  textSize: number
 }
 
 export interface PostPhoto {
@@ -37,15 +67,28 @@ export const MAX_CAPTION = 2200
 const EXHIBITIONS_PER_SLIDE = 4
 const HASHTAGS = '#KwameBrathwaite #BlackIsBeautiful #Photography'
 
-export const LOOKS: Look[] = [
-  { theme: 'black', photoAt: 'top', font: 'serif', align: 'left' },
-  { theme: 'white', photoAt: 'bottom', font: 'sans', align: 'left' },
-  { theme: 'sand', photoAt: 'top', font: 'serif', align: 'center' },
-  { theme: 'black', photoAt: 'bottom', font: 'sans', align: 'center' },
-  { theme: 'gold', photoAt: 'top', font: 'sans', align: 'left' },
-  { theme: 'white', photoAt: 'top', font: 'serif', align: 'center' },
-  { theme: 'sand', photoAt: 'bottom', font: 'sans', align: 'left' },
+type RemixLook = Omit<Look, 'headingSize' | 'textSize'>
+
+export const LOOKS: RemixLook[] = [
+  { theme: 'black', photoAt: 'top', headingFont: 'playfair', textFont: 'barlow', align: 'left' },
+  { theme: 'white', photoAt: 'bottom', headingFont: 'barlow', textFont: 'barlow', align: 'left' },
+  { theme: 'sand', photoAt: 'top', headingFont: 'cormorant', textFont: 'cormorant', align: 'center' },
+  { theme: 'black', photoAt: 'bottom', headingFont: 'bebas', textFont: 'montserrat', align: 'center' },
+  { theme: 'gold', photoAt: 'top', headingFont: 'archivo', textFont: 'barlow', align: 'left' },
+  { theme: 'white', photoAt: 'top', headingFont: 'dm-serif', textFont: 'baskerville', align: 'center' },
+  { theme: 'sand', photoAt: 'bottom', headingFont: 'josefin', textFont: 'josefin', align: 'left' },
 ]
+
+/** Fills in what a post saved by an earlier version of the editor does not have. */
+export function upgradePost(saved: InstagramPost): InstagramPost {
+  const { font, ...look } = saved.look as Partial<Look> & { font?: string }
+  return {
+    ...saved,
+    look: {
+      ...LOOKS[0], headingFont: font === 'sans' ? 'barlow' : 'playfair', headingSize: 1, textSize: 1, ...look,
+    },
+  }
+}
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }
 
@@ -141,14 +184,16 @@ export function buildPost(subject: string, blocks: NewsletterBlock[]): Instagram
     slides: slides.slice(0, MAX_SLIDES).map((slide, i) => ({ ...slide, id: `s${i + 1}` })),
     photos,
     caption: compose(),
-    look: LOOKS[0],
+    look: { ...LOOKS[0], headingSize: 1, textSize: 1 },
   }
 }
 
-/** A different look and cover photo. Words and slide order stay as edited. */
+/** A different look and cover photo. Words, sizes and slide order stay as edited. */
 export function remixPost(post: InstagramPost): InstagramPost {
-  const at = LOOKS.findIndex((look) => JSON.stringify(look) === JSON.stringify(post.look))
-  const look = LOOKS[(at + 1) % LOOKS.length]
+  const at = LOOKS.findIndex((option) =>
+    (Object.keys(option) as (keyof RemixLook)[]).every((key) => option[key] === post.look[key]))
+  // Lettering sizes are kept, like the words.
+  const look = { ...post.look, ...LOOKS[(at + 1) % LOOKS.length] }
 
   const cover = post.slides.find((s) => s.kind === 'cover' && s.photo)
   const partners = post.slides.filter((s) => s.kind === 'photo' && s.photo && s.photo !== cover?.photo)
@@ -161,9 +206,9 @@ export function remixPost(post: InstagramPost): InstagramPost {
     ...post,
     look,
     slides: post.slides.map((s) => {
-      if (s === cover) return { ...s, photo: partner.photo }
+      if (s === cover) return { ...s, photo: partner.photo, frame: undefined }
       // A caption belongs to its photo. One rewritten by hand would now describe the wrong picture.
-      if (s === partner) return { ...s, photo: cover.photo, body: captionOf(cover.photo) }
+      if (s === partner) return { ...s, photo: cover.photo, frame: undefined, body: captionOf(cover.photo) }
       return s
     }),
   }

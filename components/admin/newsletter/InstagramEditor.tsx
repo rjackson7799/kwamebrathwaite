@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
 import { MediaBrowserModal } from '@/components/admin/MediaBrowserModal'
 import {
-  buildPost, MAX_CAPTION, MAX_SLIDES, remixPost, type InstagramPost, type Look, type Slide,
+  buildPost, FONTS, MAX_CAPTION, MAX_SLIDES, remixPost, upgradePost,
+  type InstagramPost, type Look, type PhotoFrame, type Slide,
 } from '@/lib/newsletter/instagram'
 import type { IssueDetail } from '@/lib/newsletter/types'
 import { createZip } from '@/lib/utils/zip'
 import { api, cardClass, errorText, inputClass, plural, primaryButton, secondaryButton } from './api'
-import { drawSlide, HEIGHT, slideToJpeg, WIDTH } from './instagramCanvas'
+import { drawSlide, HEIGHT, slideToJpeg, WIDTH, type Fit } from './instagramCanvas'
 
 const KIND_NAMES: Record<Slide['kind'], string> = {
   cover: 'Cover', text: 'Text', photo: 'Photo', list: 'List', closing: 'Closing',
@@ -29,7 +30,7 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   const [post, setPost] = useState<InstagramPost>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      if (Array.isArray(saved?.slides) && saved.slides.length > 0) return saved
+      if (Array.isArray(saved?.slides) && saved.slides.length > 0) return upgradePost(saved)
     } catch {
       // Unreadable or blocked storage: start from the newsletter.
     }
@@ -37,7 +38,7 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   })
   const [selected, setSelected] = useState(post.slides[0].id)
   const [beforeRemix, setBeforeRemix] = useState<InstagramPost | null>(null)
-  const [tooLong, setTooLong] = useState<Record<string, boolean>>({})
+  const [fits, setFits] = useState<Record<string, Fit>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [picking, setPicking] = useState(false)
@@ -65,6 +66,8 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   const slide = post.slides[index]
   const setSlides = (slides: Slide[]) => change({ ...post, slides })
   const edit = (patch: Partial<Slide>) => setSlides(post.slides.map((s) => (s === slide ? { ...s, ...patch } : s)))
+  const frame: PhotoFrame = slide.frame ?? { zoom: 1, x: 0, y: 0 }
+  const setFrame = (patch: Partial<PhotoFrame>) => edit({ frame: { ...frame, ...patch } })
   const setLook = (patch: Partial<Look>) => change({ ...post, look: { ...post.look, ...patch } })
 
   function move(by: number) {
@@ -137,12 +140,12 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
       change({
         ...post,
         photos: [...post.photos, { url: small.url, caption: '' }],
-        slides: post.slides.map((s) => (s === slide ? { ...s, photo: small.url } : s)),
+        slides: post.slides.map((s) => (s === slide ? { ...s, photo: small.url, frame: undefined } : s)),
       })
     })
   }
 
-  const longSlides = post.slides.flatMap((s, i) => (tooLong[s.id] ? [i + 1] : []))
+  const longSlides = post.slides.flatMap((s, i) => (fits[s.id] === 'over' ? [i + 1] : []))
 
   return (
     <div className="space-y-6">
@@ -170,18 +173,26 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
           </button>
         </div>
         <p className="text-sm text-gray-600">
-          Remix changes the look and the cover photo, and keeps your words. Edits are saved in this browser only.
+          These settings apply to every slide. Remix changes the look and the cover photo, and keeps your words and sizes. Edits are saved in this browser only.
         </p>
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
           <Choice label="Color" value={post.look.theme} onChange={(theme) => setLook({ theme })}
             options={{ black: 'Black', white: 'White', sand: 'Sand', gold: 'Gold' }} />
-          <Choice label="Heading style" value={post.look.font} onChange={(font) => setLook({ font })}
-            options={{ serif: 'Classic', sans: 'Modern' }} />
-          <Choice label="Photo position" value={post.look.photoAt} onChange={(photoAt) => setLook({ photoAt })}
+          <Choice label="Photo placement" value={post.look.photoAt} onChange={(photoAt) => setLook({ photoAt })}
             options={{ top: 'Above the words', bottom: 'Below the words' }} />
           <Choice label="Text position" value={post.look.align} onChange={(align) => setLook({ align })}
             options={{ left: 'Left', center: 'Center' }} />
         </div>
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <Choice label="Heading font" value={post.look.headingFont} onChange={(headingFont) => setLook({ headingFont })} options={FONTS} />
+          <Choice label="Text font" value={post.look.textFont} onChange={(textFont) => setLook({ textFont })} options={FONTS} />
+          <Slider label="Heading size" value={post.look.headingSize} min={0.6} max={1.6} onChange={(headingSize) => setLook({ headingSize })} />
+          <Slider label="Text size" value={post.look.textSize} min={0.6} max={1.6} onChange={(textSize) => setLook({ textSize })} />
+        </div>
+        <button type="button" className={secondaryButton} disabled={post.look.textFont === post.look.headingFont}
+          onClick={() => setLook({ textFont: post.look.headingFont })}>
+          {post.look.textFont === post.look.headingFont ? 'Fonts match' : 'Match text to heading font'}
+        </button>
         {longSlides.length > 0 && (
           <p role="status" className="text-sm text-amber-800">
             Too much text to fit on slide {longSlides.join(', ')}. Shorten it before you post.
@@ -203,14 +214,14 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
             className={`w-28 shrink-0 rounded border-2 p-0.5 ${s === slide ? 'border-black' : 'border-transparent hover:border-gray-300'}`}
           >
             <SlideCanvas slide={s} look={post.look} label=""
-              onFit={(fits) => setTooLong((t) => (!!t[s.id] === !fits ? t : { ...t, [s.id]: !fits }))} />
+              onFit={(fit) => setFits((all) => (all[s.id] === fit ? all : { ...all, [s.id]: fit }))} />
             <span className="block mt-1 text-xs text-gray-600">{i + 1}. {KIND_NAMES[s.kind]}</span>
           </button>
         ))}
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        <div className="border border-gray-200">
+        <div className="self-start border border-gray-200 lg:sticky lg:top-4">
           <SlideCanvas slide={slide} look={post.look} label={`Slide ${index + 1}: ${slide.heading || slide.body || 'photo'}`} />
         </div>
 
@@ -235,16 +246,22 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
               </span>
               <textarea rows={slide.kind === 'list' ? 10 : 5} className={inputClass} value={slide.body} onChange={(e) => edit({ body: e.target.value })} />
             </label>
+            <Slider label="Lettering size on this slide" value={slide.size ?? 1} min={0.6} max={1.6} onChange={(size) => edit({ size })} />
+            {fits[slide.id] === 'smaller' && (
+              <p className="text-xs text-gray-600">
+                This slide is full, so its lettering was made smaller to fit. Shorten the text to make it bigger.
+              </p>
+            )}
             <div role="group" aria-label="Photo">
               <span className="block text-xs font-medium text-gray-600 mb-1">Photo</span>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" aria-pressed={!slide.photo} onClick={() => edit({ photo: '' })}
+                <button type="button" aria-pressed={!slide.photo} onClick={() => edit({ photo: '', frame: undefined })}
                   className={`h-16 w-16 border-2 text-xs text-gray-600 ${slide.photo ? 'border-gray-200' : 'border-black'}`}>
                   None
                 </button>
                 {post.photos.map((photo, i) => (
                   <button key={photo.url} type="button" aria-label={`Use photo ${i + 1}`} aria-pressed={slide.photo === photo.url}
-                    onClick={() => edit({ photo: photo.url })}
+                    onClick={() => edit({ photo: photo.url, frame: undefined })}
                     className={`h-16 w-16 border-2 ${slide.photo === photo.url ? 'border-black' : 'border-gray-200'}`}>
                     {/* Same request mode as the slides, so the cached copy can be drawn. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -256,6 +273,26 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
                 </button>
               </div>
             </div>
+            {slide.photo && (
+              <div role="group" aria-label="Photo size and position" className="space-y-3">
+                <div className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                  <Slider label="Photo size" value={frame.zoom} min={0.3} max={2} onChange={(zoom) => setFrame({ zoom })} />
+                  <Slider label="Move left or right" value={frame.x} min={-1} max={1} onChange={(x) => setFrame({ x })} />
+                  <Slider label="Move up or down" value={frame.y} min={-1} max={1} onChange={(y) => setFrame({ y })} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className={secondaryButton} onClick={() => setFrame({ x: 0, y: 0 })}>Center photo</button>
+                  <button type="button" className={secondaryButton} disabled={!slide.frame} onClick={() => edit({ frame: undefined })}>
+                    Reset photo
+                  </button>
+                </div>
+                <p className="text-xs text-gray-600">
+                  {frame.zoom > 1
+                    ? 'Above 100%, the edges of the photograph may be cut off.'
+                    : 'The whole photograph shows. If it does not move, it already fills the space. Change its size first.'}
+                </p>
+              </div>
+            )}
             <button type="button" className={secondaryButton} disabled={!!busy}
               onClick={() => run('one', async () => {
                 save(await slideToJpeg(slide, post.look), `instagram-${issue.slug}-${String(index + 1).padStart(2, '0')}.jpg`)
@@ -301,7 +338,7 @@ export function InstagramEditor({ issue }: { issue: IssueDetail['issue'] }) {
   )
 }
 
-function SlideCanvas({ slide, look, label, onFit }: { slide: Slide; look: Look; label: string; onFit?: (fits: boolean) => void }) {
+function SlideCanvas({ slide, look, label, onFit }: { slide: Slide; look: Look; label: string; onFit?: (fit: Fit) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [error, setError] = useState<string | null>(null)
   const fit = useRef(onFit)
@@ -310,14 +347,14 @@ function SlideCanvas({ slide, look, label, onFit }: { slide: Slide; look: Look; 
   useEffect(() => {
     let current = true
     const target = document.createElement('canvas')
-    drawSlide(target, slide, look).then((fits) => {
+    drawSlide(target, slide, look).then((result) => {
       const canvas = ref.current
       if (!current || !canvas) return
       canvas.width = WIDTH
       canvas.height = HEIGHT
       canvas.getContext('2d')?.drawImage(target, 0, 0)
       setError(null)
-      fit.current?.(fits)
+      fit.current?.(result)
     }).catch((e) => { if (current) setError(errorText(e)) })
     return () => { current = false }
   }, [slide, look])
@@ -343,6 +380,25 @@ function Choice<T extends string>({ label, value, options, onChange }: {
       <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value as T)}>
         {(Object.keys(options) as T[]).map((key) => <option key={key} value={key}>{options[key]}</option>)}
       </select>
+    </label>
+  )
+}
+
+function Slider({ label, value, min, max, onChange }: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  const percent = `${Math.round(value * 100)}%`
+  return (
+    <label className="block">
+      <span className="flex justify-between text-xs font-medium text-gray-600 mb-1">
+        {label}<span aria-hidden="true">{percent}</span>
+      </span>
+      <input type="range" min={min} max={max} step={0.05} value={value} aria-valuetext={percent}
+        onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-black" />
     </label>
   )
 }
